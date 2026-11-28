@@ -6,7 +6,7 @@
   python3 audio.py <proj> --no-bed   → renders/final-nobed.mp4  (صوت + مؤثرات بس)
   خيارات: --video <mp4> (افتراضي renders/video.mp4) · --lufs (افتراضي ‎-14، وصوتك الحقيقي ‎-20) · --tp -1.5 · --seed 7 · --audition (يطلع كل مؤثر بملف لحاله)
 
-كل شي مركّب رياضياً (numpy/scipy) — بلا عينات خارجية = بلا حقوق.
+الخلفية والمؤثرات المولّدة مركّبة رياضياً (numpy/scipy) · وأصوات البنك الحقيقية (sfx/bank.npz) برخصة CC0 = بلا حقوق.
 project.json → music: { key:'A', scale:'minor'|'major'|'dorian', progression:[0,5,2,6], level:-10 (dB تحت الصوت),
                          duck:-9 (dB إضافي وقت الكلام), style:'pulse' }
                          top: طبقة الجوال (هاي هات 5–10k + بلك 0.4–3k) — رقم dB للاثنين أو {hat:dB, pluck:dB}؛ بدونها تنطفي
@@ -15,6 +15,10 @@ project.json → music: { key:'A', scale:'minor'|'major'|'dorian', progression:[
                 (break = باد + آرب + ساب + كيك وهاي هات وشيكر بمستوى الدروب تقريباً (بلا كلاب ولا باص الدروب، كيك مفلتر ينفتح) — ما ينكتم أبداً · stop = سكتة حقيقية وترجع بقوة، خلّها ≤ بار وحدة)
 <proj>/sfx.json → [{ type, at, gain, dur, pan, pitch }]
    type: whoosh · reverse-whoosh · riser · impact · boom · sub-drop · glitch · tick · typing · shimmer · pop · swoosh-pass · scratch · slide
+   🆕 أصوات حقيقية من البنك (نفس بنك ريل الكلام، 46 صوت CC0): 'bank:tick' · 'bank:hit' · 'bank:impact' · 'bank:air' · 'bank:swish' · 'bank:paper' · 'bank:pop' · 'bank:ding' · 'bank:clink'
+      كل مرة نسخة مختلفة من النوع وبطبقة ±4٪ (ما يتكرر نفس الصوت ورا بعض) · "n": 2 يثبّت نسخة بعينها · swish و air ذروتهم عند at والباقي يبدأ عنده.
+      ⛔ لا تبني فيلم كامل على المولّد بس — يطلع كل فيلم نفس الصوت. المولّد للهوا والصعود (whoosh/riser/boom)، والبنك لكل شي ينلمس (كلمة، بطاقة، زر، كتابة).
+      ⛔ shimmer و bank:ding جرس — مرة وحدة بالفيلم بالكثير وبلحظة لها معنى، ولا ينحط افتراضي.
    at:   ثواني | 'scene:s2' | 'line:l2' | 'line-end:l2' | 'word:l2:3' (‎-1 = آخر كلمة) | 'beat:8' | 'bar:2'  (+/-إزاحة: 'scene:s2-0.1')
    المرساة: riser و reverse-whoosh ينتهون عند at · whoosh و swoosh-pass ذروتهم عند at · الباقي يبدأ عند at
    لو sfx.json مو موجود: swoosh-pass تلقائي عند كل انتقال مشهد.
@@ -113,8 +117,35 @@ def reverb(x, rt=1.6, mix=0.25, pre=0.012, bright=6000, seed=3):
 
 
 # ───────────────────────── SFX (each returns stereo, anchor seconds) ─────────────────────────
+_BANK = None
+def sfx_bank():
+    """بنك الأصوات الحقيقية (CC0) اللي يستخدمه ريل الكلام — sfx/bank.npz جنب مجلد motion."""
+    global _BANK
+    if _BANK is None:
+        try:
+            z = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'sfx', 'bank.npz'))
+            ix = json.loads(bytes(z['_index']).decode('utf-8'))
+            _BANK = {k: [z[x['n']].astype(np.float64) / 32767.0 for x in v] for k, v in ix.items()}
+        except Exception as e:
+            print('⚠️ بنك المؤثرات (sfx/bank.npz) ما انقرى —', e); _BANK = {}
+    return _BANK
+
+
 class SFX:
-    def __init__(self, seed=7): self.r = np.random.RandomState(seed)
+    def __init__(self, seed=7): self.r = np.random.RandomState(seed); self._last = {}
+
+    def bank(self, kind, n=None, pitch=1.0, pan=0.0, **k):
+        v = sfx_bank().get(kind)
+        if not v: raise SystemExit(f'❌ نوع بالبنك مو معروف: bank:{kind} — الموجود: ' + ' · '.join(sorted(sfx_bank())))
+        if n is not None: i = (int(n) - 1) % len(v); r = 1.0
+        else:
+            i = self.r.randint(len(v))
+            if len(v) > 1 and i == self._last.get(kind): i = (i + 1) % len(v)
+            r = self.r.uniform(0.96, 1.04)
+        self._last[kind] = i; x = v[i]; r *= float(pitch or 1.0)
+        x = np.interp(np.arange(0, len(x) - 1, r), np.arange(len(x)), x)
+        anc = float(np.argmax(np.abs(x))) / SR if kind in ('swish', 'air') else 0.0     # السحبة والهوا ذروتهم مع الحركة
+        return norm(st(x, pan or 0.0), 0.8), anc
     def noise(self, n, ch=1): return self.r.randn(n) if ch == 1 else self.r.randn(n, ch)
 
     def whoosh(self, dur=0.55, pitch=1.0, **k):
@@ -241,6 +272,7 @@ class SFX:
         return norm(reverb(y, 0.3, 0.1)[:n], 0.8), 0.0
 
     def make(self, kind, **k):
+        if kind.startswith('bank:'): return self.bank(kind[5:], n=k.get('n'), pitch=k.get('pitch') or 1.0, pan=k.get('pan') or 0.0)
         fn = getattr(self, kind.replace('-', '_'), None)
         if not fn: raise SystemExit(f'❌ نوع مؤثر مو معروف: {kind}')
         kk = {a: b for a, b in k.items() if a in ('dur', 'pitch', 'pan', 'cps') and b is not None}
@@ -511,6 +543,9 @@ def main():
     if a.audition:
         for k in ('whoosh', 'reverse-whoosh', 'riser', 'impact', 'boom', 'sub-drop', 'glitch', 'tick', 'typing', 'shimmer', 'pop', 'swoosh-pass', 'scratch', 'slide'):
             s, anc = sfxgen.make(k); write_wav(os.path.join(A, f'sfx_{k}.wav'), s * db(-3)); print(f'  🔊 sfx_{k}.wav  {len(s)/SR:.2f}s  anchor {anc:.2f}s')
+        for k, v in sfx_bank().items():
+            for i in range(len(v)):
+                s, anc = sfxgen.make('bank:' + k, n=i + 1); write_wav(os.path.join(A, f'sfx_bank_{k}_{i + 1}.wav'), s * db(-3)); print(f'  🔊 sfx_bank_{k}_{i + 1}.wav  {len(s)/SR:.2f}s  anchor {anc:.2f}s')
         return
     # VO
     vf = os.path.join(P, 'vo', 'vo_full.wav')
@@ -524,7 +559,7 @@ def main():
     cues = json.load(open(sj, encoding='utf-8')) if os.path.exists(sj) else [{'type': 'swoosh-pass', 'at': f'scene:{s["id"]}', 'gain': 0.7} for s in tl['scenes'][1:] if s.get('transition')]
     sfx = np.zeros((N + SR * 3, 2))
     for c in cues:
-        s, anc = sfxgen.make(c['type'], dur=c.get('dur'), pitch=c.get('pitch'), pan=c.get('pan'), cps=c.get('cps'))
+        s, anc = sfxgen.make(c['type'], dur=c.get('dur'), pitch=c.get('pitch'), pan=c.get('pan'), cps=c.get('cps'), n=c.get('n'))
         t = resolve_at(c['at'], tl) - anc; i = int(round(t * SR)); g = float(c.get('gain', 1.0))
         if i < 0: s = s[-i:]; i = 0
         j = min(len(sfx), i + len(s)); sfx[i:j] += s[:j - i] * g * db(vo_ref + 4)   # SFX peak sits ~4 dB above speech RMS at gain 1
