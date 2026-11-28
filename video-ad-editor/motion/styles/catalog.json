@@ -5,6 +5,7 @@
   "surface": [
    "clean",
    "solid",
+   "hairline",
    "paper",
    "kraft",
    "grid",
@@ -18,6 +19,7 @@
    "film"
   ],
   "card": [
+   "hairline",
    "soft",
    "glass",
    "clipping",
@@ -36,6 +38,7 @@
    "white"
   ],
   "label": [
+   "hairline",
    "clean",
    "notif",
    "highlight",
@@ -67,6 +70,11 @@
    "vhs"
   ],
   "sigs": [
+   "hlSolid",
+   "hlPlate",
+   "hlUI",
+   "hlGuide",
+   "hlDot",
    "tape",
    "pin",
    "string",
@@ -454,6 +462,31 @@
     "keynote",
     "terminal",
     "studio3D"
+   ],
+   "moment": false,
+   "needsCut": true
+  },
+  {
+   "id": "hairline",
+   "name": "خط شعرة",
+   "desc": "كل شي خط رفيع واحد ونظيف: مجسّمات أيزومترك وواجهات ترتسم، ولون الهوية بس على الخط المهم — بلا تعبئة ولا توهج ولا ظل",
+   "families": [
+    "calm",
+    "editorial"
+   ],
+   "cues": [
+    "how",
+    "explain",
+    "parts",
+    "tech",
+    "app",
+    "calm",
+    "product"
+   ],
+   "blend": [
+    "keynote",
+    "blueprint",
+    "swiss"
    ],
    "moment": false,
    "needsCut": true

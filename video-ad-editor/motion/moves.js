@@ -2985,5 +2985,181 @@
   /* معلومات للكاتب: كم ثانية بين بداية الطيران والقفلة، ووين تبدأ مرحلة الصعود — تنفع لتوقيت الكتابة والأصوات */
   FX.wordCoaster.info = (ctx, o) => { if (!o._W) o._W = wcBuild(ctx, o); const W = o._W; return W.dead ? null : { dur: W.dur, chase: W.A + (W.slow ? 0.336 : 0), climb: W.CL, height: W.HT, width: W.RW * 2, riders: W.carts.length, loops: W.loops.length }; };
 
+  /* ══ أدوات 6.11 — مبادئ ديزني · عمق الميدان · فيزياء Rapier (أدوات عامة يناديها أي مشهد، مو حركات مرقّمة) ══ */
+
+  /* ── مبادئ ديزني الـ12 كقواعد توقيت وإيزنق — FX.D (ومحرّك الموشن يعطيها ctx.D، ومنحنياتها بأسماء ctx.at/kf: 'enter' 'exit' 'move' 'settle' …)
+     الأرقام من جداول motion-design-skill (LottieFiles، MIT) محوّلة لدوال حتمية بالزمن — الشرح: references/moves.md §3ع.
+     D.move(t,{at,dur,antic,over,feel}) تمهيد ← حركة ← تجاوز ← رجوع (قيمة 0..1) · D.squash(t,{at,amount}) ضغط ومط بحجم ثابت
+     D.lag(t,i,{lag}) متابعة وتداخل · D.arc(a,b,k,bend) أقواس · D.secondary(t,at,o) حركة ثانوية · D.stagger(i,n,o) تتابع بميزانية
+     D.stage(t,{at,hero}) تقديم البطل · D.dur(kind,{feel,dist,exit}) التوقيت · D.feel(name) الشخصية والمبالغة · D.spring(name) نوابض جاهزة */
+  const bz = (x1, y1, x2, y2) => {   // cubic-bezier حتمي (نيوتن + تنصيف)
+    const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+    const sx = u => ((ax * u + bx) * u + cx) * u, sy = u => ((ay * u + by) * u + cy) * u, dx = u => (3 * ax * u + 2 * bx) * u + cx;
+    return k => { k = cl(k); if (k === 0 || k === 1) return k; let u = k;
+      for (let i = 0; i < 6; i++) { const e = sx(u) - k, d = dx(u); if (Math.abs(e) < 1e-6) return sy(u); if (Math.abs(d) < 1e-6) break; u -= e / d; }
+      let a = 0, b = 1; u = k; for (let i = 0; i < 30; i++) { const v = sx(u); if (Math.abs(v - k) < 1e-6) break; if (v < k) a = u; else b = u; u = (a + b) / 2; } return sy(u); };
+  };
+  const springOf = (k, c, m = 1) => { const w0 = Math.sqrt(k / m), z = c / (2 * Math.sqrt(k * m));
+    return s => { if (s <= 0) return 0; if (z < 1) { const wd = w0 * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w0 * s) * (Math.cos(wd * s) + (z * w0 / wd) * Math.sin(wd * s)); } return 1 - Math.exp(-w0 * s) * (1 + w0 * s); }; };
+  const D = FX.D = {};
+  // 6 تسهيل دخول/خروج: الدخول يبطّئ آخره، الخروج يسرع آخره، الحركة بالشاشة الاثنين، والدوران/التقدم بس خطّي
+  D.curves = { enter: bz(0.05, 0.7, 0.1, 1), exit: bz(0.3, 0, 1, 1), move: bz(0.2, 0, 0, 1), settle: bz(0.32, 0.72, 0, 1), ambient: k => -(Math.cos(Math.PI * cl(k)) - 1) / 2,
+    ios: bz(0.25, 0.1, 0.25, 1), bounce: bz(0.175, 0.885, 0.32, 1.275), elastic: bz(0.68, -0.55, 0.265, 1.55) };
+  // 10 المبالغة + 9 التوقيت حسب الشخصية: dur = الأساس (ث) · over = التجاوز · antic = التمهيد · squash · stagger (ث) · exag = مبالغة الدوران والحجم
+  D.FEELS = {
+    playful: { dur: 0.25, over: 0.18, antic: 0.15, squash: 0.2, stagger: 0.05, exag: 0.2 },
+    energetic: { dur: 0.18, over: 0.22, antic: 0.12, squash: 0.25, stagger: 0.035, exag: 0.25 },
+    corporate: { dur: 0.3, over: 0.04, antic: 0.05, squash: 0, stagger: 0.06, exag: 0.03 },
+    premium: { dur: 0.5, over: 0, antic: 0, squash: 0, stagger: 0.08, exag: 0 },
+    calm: { dur: 0.6, over: 0.03, antic: 0.08, squash: 0, stagger: 0.1, exag: 0.03 },
+  };
+  D.feel = (name) => Object.assign({ name: name || 'playful' }, D.FEELS[name] || D.FEELS.playful);
+  // 9 التوقيت: نوع العنصر × مسافته (100 بكسل = ×1، الشاشة كلها ≈ ×1.9) · الخروج 70% من الدخول
+  D.KIND = { micro: 0.1, button: 0.15, icon: 0.2, card: 0.28, modal: 0.35, page: 0.5, reveal: 0.9, heavy: 0.6, light: 0.18, urgent: 0.15, sad: 0.7 };
+  D.dur = (kind = 'card', o = {}) => {
+    const f = o.feel ? D.feel(o.feel) : null, base = D.KIND[kind] != null ? D.KIND[kind] : (+kind || 0.3), d = o.dist;
+    const sc = d == null ? 1 : d <= 50 ? 0.8 : d <= 100 ? lerp(0.8, 1, (d - 50) / 50) : d <= 200 ? lerp(1, 1.3, (d - 100) / 100) : d <= 400 ? lerp(1.3, 1.6, (d - 200) / 200) : Math.min(1.95, lerp(1.6, 1.9, (d - 400) / 800));
+    return base * sc * (f ? f.dur / 0.25 : 1) * (o.exit ? 0.7 : 1);
+  };
+  // 2 تمهيد (رجعة صغيرة عكس الاتجاه 100–200 ملي ث) + 6 دخول ناعم + 10 تجاوز ثم 5 رجوع للهدف. يرجّع رقم: 0 قبل، 1 بعد، وبالطريق ممكن <0 (التمهيد) و>1 (التجاوز)
+  D.move = (t, o = {}) => {
+    const f = D.feel(o.feel), at = o.at || 0, du = o.dur != null ? o.dur : D.dur(o.kind || 'card', { feel: f.name, dist: o.dist });
+    const an = pick(o, 'antic', f.antic), ad = pick(o, 'anticDur', cl(du * 0.45, 0.1, 0.2)), ov = pick(o, 'over', f.over), cv = D.curves[o.ease] || o.ease || D.curves.enter;
+    if (t <= at - ad || (an <= 0 && t <= at)) return 0;
+    if (t < at) return -an * D.curves.ambient(pr(t, at - ad, at));
+    const u = (t - at) / du, peak = ov > 0 ? 0.62 : 1;
+    if (u >= 1) return 1;
+    if (u < peak) return lerp(-an, 1 + ov, cv(u / peak));
+    return lerp(1 + ov, 1, D.curves.ambient((u - peak) / (1 - peak)));
+  };
+  D.lerp = (a, b, t, o) => { const k = D.move(t, o); return Array.isArray(a) ? a.map((v, i) => lerp(v, b[i], k)) : lerp(a, b, k); };
+  // 1 ضغط ومط بحجم ثابت (sx·sy = 1): مط قبل الضربة، ضغط 3 فريمات، ورجوع برجفة خفيفة 4–8 فريمات. o: {at, amount=.2, pre=.12, axis:'y'|'x'}
+  D.squash = (t, o = {}) => {
+    const at = o.at || 0, A = pick(o, 'amount', 0.2), pre = pick(o, 'pre', 0.12); let s = 1;
+    if (t > at - pre && t < at) s = 1 + A * 0.6 * Math.pow(pr(t, at - pre, at), 2);
+    else if (t >= at && t < at + 0.05) s = lerp(1 + A * 0.6, 1 - A, 1 - Math.pow(1 - pr(t, at, at + 0.05), 3));
+    else if (t >= at + 0.05) { const u = t - at - 0.05; s = 1 - A * Math.exp(-u * 16) * Math.cos(u * 34); if (u > 0.6) s = 1; }
+    return o.axis === 'x' ? { sx: s, sy: 1 / s } : { sx: 1 / s, sy: s };
+  };
+  // ضغط ومط من السرعة: كل ما زادت السرعة يتمطّط باتجاهها (max عند vMax بكسل/ث). يرجّع {sx, sy, rot} — ارسم: rotate(rot) ثم scale(sx, sy) ثم rotate(-rot)
+  D.stretch = (vx, vy, o = {}) => { const v = Math.hypot(vx, vy), A = pick(o, 'amount', 0.2) * cl(v / (o.vMax || 2400)), s = 1 + A; return { sx: s, sy: 1 / s, rot: Math.atan2(vy, vx) }; };
+  // 5 متابعة وتداخل: الجزء i يتأخر lag (50–150 ملي ث) ورا اللي قبله — مرّر الوقت الراجع لأي دالة حركة
+  D.lag = (t, i, o = {}) => t - i * pick(o, 'lag', 0.08);
+  // 7 أقواس: نقطة على قوس بين a و b بإزاحة عمودية bend × المسافة (12% افتراضي) بدل الخط المستقيم
+  D.arc = (a, b, k, bend = 0.12) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, h = 4 * k * (1 - k) * bend * L;
+    return [lerp(a[0], b[0], k) - dy / L * h, lerp(a[1], b[1], k) + dx / L * h]; };
+  // 8 حركة ثانوية: 30–50% من قوة الأساسية، تتأخر 50–100 ملي ث، وبمنحنى غير — للظل والتموّج والصدى
+  D.secondary = (t, at, o = {}) => pick(o, 'amp', 0.4) * D.curves[o.ease || 'settle'](pr(t, at + pick(o, 'delay', 0.07), at + pick(o, 'delay', 0.07) + pick(o, 'dur', 0.45)));
+  // تتابع بميزانية: التأخير من بداية/نص/آخر/عنصر معيّن، والمجموع ما يعدّي budget (نص ثانية) مهما كثرت العناصر
+  D.stagger = (i, n, o = {}) => {
+    const from = o.from == null ? 'start' : o.from, c = from === 'center' ? (n - 1) / 2 : from === 'end' ? n - 1 : from === 'start' ? 0 : +from;
+    const far = Math.max(c, n - 1 - c) || 1, step = Math.min(pick(o, 'step', D.feel(o.feel).stagger), pick(o, 'budget', 0.5) / far);
+    return Math.abs(i - c) * step;
+  };
+  // 3 التقديم: اللي مو بطل يخفت لـ50% ويتغبّش 3 بكسل، والبطل يدخل بعدهم بـ150 ملي ث. يرجّع {alpha, blur, delay}
+  D.stage = (t, o = {}) => { const k = D.curves.settle(pr(t, o.at || 0, (o.at || 0) + 0.4)); return o.hero ? { alpha: 1, blur: 0, delay: 0.15 } : { alpha: lerp(1, pick(o, 'dim', 0.5), k), blur: pick(o, 'soft', 3) * k, delay: 0 }; };
+  // نوابض جاهزة (s = ثواني من البداية): stiff · standard · bouncy · wobbly · gentle · ios
+  D.SPRINGS = { stiff: [420, 28], standard: [300, 21], bouncy: [200, 12], wobbly: [150, 7], gentle: [120, 22], ios: [300, 20] };
+  D.spring = (name = 'standard') => { const p = Array.isArray(name) ? name : (D.SPRINGS[name] || D.SPRINGS.standard); return springOf(p[0], p[1], p[2] || 1); };
+  // 4 مباشر ولا وضعيات: الواجهات والكلام وضعيات (keyframes)، والجزيئات والطبيعة مباشر (فيزياء/نويز) · 11 الرسم المتين: الحجم والدوران مع بعض والظل من نفس الضو · 12 الجاذبية: لا وقفة مفاجئة ولا كل شي بنفس التوقيت
+
+  /* ── عمق الميدان: الشي البعيد يتغبّش والقريب حاد، والفوكس يتنقّل بين العناصر ──
+     FX.depth(ctx, t, { layers:[{z, draw:(Y)=>{}, name}], focus, aperture=26, max=40, breathe=.018 })
+       z = البعد عن الكاميرا (أي وحدة — مثلاً 0 قريب و1 بعيد). الطبقات تنرسم من البعيد للقريب.
+       focus = رقم z، أو اسم طبقة، أو مفاتيح [[t,'title'],[t2,'phone','expoInOut']] (أسماء أو أرقام)، أو دالة t=>z
+       aperture = بكسل غباش لكل وحدة بعد عن الفوكس · max = أقصى غباش · breathe = «تنفّس العدسة»: زوم خفيف مع سحب الفوكس
+       الغباش يتحسب بنسخة مصغّرة فما يثقّل الرسم حتى بغباش 40. يرجّع {focus, blurOf(z)} */
+  FX.depth = (ctx, t, o) => {
+    const { X } = ctx, L = o.layers || [], byName = {}; L.forEach(l => { if (l.name) byName[l.name] = l.z; });
+    const zOf = v => (typeof v === 'string' ? (byName[v] != null ? byName[v] : 0) : +v);
+    const fv = o.focus, f = typeof fv === 'function' ? fv(t) : Array.isArray(fv) ? ctx.kf(t, fv.map(k => [k[0], zOf(k[1]), k[2] || 'sineInOut'])) : zOf(fv == null ? 0 : fv);
+    const f0 = Array.isArray(fv) && fv.length ? zOf(fv[0][1]) : f, ap = pick(o, 'aperture', 26), mx = pick(o, 'max', 40), br = pick(o, 'breathe', 0.018);
+    const blurOf = z => Math.min(mx, ap * Math.abs(z - f)), m = Math.abs(X.getTransform().a) || 1;
+    const order = L.map((l, i) => [l, i]).sort((a, b) => b[0].z - a[0].z);
+    order.forEach(([l, i]) => {
+      const b = blurOf(l.z), A = offC(X, 'dof' + i), Y = A.Y; Y.save();
+      if (br) zoomAt(Y, o.center || [540, 960], 1 + br * (f - f0));
+      l.draw(Y); Y.restore();
+      if (b * m < 0.5) return putC(X, A.c, l.alpha);
+      const d = cl(b * m / 4, 1, 8), w = Math.max(1, Math.ceil(A.c.width / d)), h = Math.max(1, Math.ceil(A.c.height / d));
+      const me = FX['_dofS' + i] || (FX['_dofS' + i] = { c: document.createElement('canvas') }), s = me.c; if (s.width !== w || s.height !== h) { s.width = w; s.height = h; }
+      const Z = s.getContext('2d'); Z.setTransform(1, 0, 0, 1, 0, 0); Z.clearRect(0, 0, w, h); Z.filter = `blur(${(b * m / d).toFixed(2)}px)`; Z.imageSmoothingQuality = 'high'; Z.drawImage(A.c, 0, 0, w, h); Z.filter = 'none';
+      X.save(); X.setTransform(1, 0, 0, 1, 0, 0); if (l.alpha != null) X.globalAlpha *= l.alpha; X.imageSmoothingQuality = 'high'; X.drawImage(s, 0, 0, w, h, 0, 0, A.c.width, A.c.height); X.restore();
+    });
+    return { focus: f, blurOf };
+  };
+
+  /* ── فيزياء حقيقية بـRapier (motion/vendor/rapier، Apache-2.0) ──
+     ⛔ حتمية: المحاكاة كلها تنحسب مرة وحدة بـsetup بخطوة ثابتة (1/120 ث) من الصفر، والفريم t يقرا الحالة المحفوظة بس —
+        فنفس الفريم يطلع نفسه بكل رسم، ولو انرسمت الفريمات بأي ترتيب أو بعدة صفحات. لا تستدعي world.step بـdraw أبداً.
+     بـsetup:  this.ph = await ctx.FX.physics(ctx, { dur, gravity:[0,2600], floor:1560, walls:[70,1010], bodies:[…], statics:[…] })
+     body: {type:'box'|'ball'|'word', x, y, w, h | r | text,size,family,weight, angle, vx, vy, spin, at (وقت الدخول بثواني المشهد),
+            restitution=.25, friction=.6, density=1, upright (ما يدور — للكلمة اللي لازم تنقرا), color, fill (كبسولة ورا الكلمة), squash (ضغط ومط ديزني عند كل ضربة، مثلاً .14), draw:(X,b,pose)=>{}}
+     static: {type:'box', x,y,w,h,angle} أو {type:'segment', a:[x,y], b:[x,y]}  (بكسل التصميم، والمركز x,y)
+     بـdraw:   this.ph.draw(X, lt)  · this.ph.pose(i, lt) → {x, y, a, vx, vy, on} · this.ph.hits → [{t, i, x, y, v}] أوقات الضربات (لثواني المشهد)
+               this.ph.sfx({type:'impact' (أو 'lib:drop' مع المكتبة الكبيرة), min:350, gap:.09, max:1}) → عناصر جاهزة لـsfx.json (محرّك الموشن يكتبها renders/physics-sfx.json بالمعاينة) */
+  let RAP = null;
+  FX.physics = async (ctx, o = {}) => {
+    if (!RAP) { const M = await import(FX.physics.url || '/motion/vendor/rapier/rapier2d.mjs'); RAP = M.default || M; await RAP.init(); }
+    const R = RAP, PPM = 100, dt = o.step || 1 / 120, dur = o.dur != null ? o.dur : (ctx.scene ? ctx.scene.dur + 0.5 : 6), N = Math.ceil(dur / dt) + 1;
+    const g = o.gravity || [0, 2600], world = new R.World({ x: g[0] / PPM, y: g[1] / PPM }); world.timestep = dt;
+    if (o.iterations) world.integrationParameters.numSolverIterations = o.iterations;
+    const stat = (s) => { const b = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation((s.x || 0) / PPM, (s.y || 0) / PPM).setRotation(s.angle || 0)); let cd;
+      if (s.type === 'segment') cd = R.ColliderDesc.segment({ x: s.a[0] / PPM, y: s.a[1] / PPM }, { x: s.b[0] / PPM, y: s.b[1] / PPM });
+      else if (s.type === 'ball') cd = R.ColliderDesc.ball(s.r / PPM); else cd = R.ColliderDesc.cuboid(s.w / 2 / PPM, s.h / 2 / PPM);
+      world.createCollider(cd.setFriction(pick(s, 'friction', 0.7)).setRestitution(pick(s, 'restitution', 0.2)), b); };
+    if (o.floor != null) stat({ type: 'box', x: 540, y: o.floor + 200, w: 4000, h: 400 });
+    if (o.walls) { stat({ type: 'box', x: o.walls[0] - 200, y: 0, w: 400, h: 8000 }); stat({ type: 'box', x: o.walls[1] + 200, y: 0, w: 400, h: 8000 }); }
+    (o.statics || []).forEach(stat);
+    const B = (o.bodies || []).map((b, i) => {
+      const q = Object.assign({ i, type: 'box', restitution: 0.25, friction: 0.6, density: 1, at: 0 }, b);
+      if (q.type === 'word') { const MX = ctx.X || FX._phm || (FX._phm = document.createElement('canvas').getContext('2d')), fam = q.family || 'display', size = q.size || 120, L = ctx.text.layout(MX, q.text, { family: fam, weight: q.weight || 400, size, maxWidth: 4000 });
+        const bx = ctx.text.drawLayout(MX, L, 0, 0, { perWord: () => ({ skip: true }) }); let x0 = 1e9, x1 = -1e9; bx.forEach(w => { x0 = Math.min(x0, w.x); x1 = Math.max(x1, w.x + w.w); });
+        const pad = q.fill ? size * 0.2 : size * 0.05; q.w = q.w || (x1 - x0) + pad * 2; q.h = q.h || size * (q.fill ? 1.1 : 0.92); q.family = fam; q.size = size; }
+      return q;
+    });
+    const rec = new Float32Array(N * B.length * 5), live = new Array(B.length).fill(null), on0 = new Int32Array(B.length).fill(-1);
+    const add = (q) => { const d = R.RigidBodyDesc.dynamic().setTranslation(q.x / PPM, q.y / PPM).setRotation(q.angle || 0).setLinvel((q.vx || 0) / PPM, (q.vy || 0) / PPM).setAngvel(q.spin || 0).setCcdEnabled(true);
+      if (q.upright) d.lockRotations(); if (q.damping) d.setLinearDamping(q.damping); if (q.angDamping) d.setAngularDamping(q.angDamping);
+      const rb = world.createRigidBody(d), cd = q.type === 'ball' ? R.ColliderDesc.ball((q.r || 40) / PPM) : R.ColliderDesc.roundCuboid(Math.max(0.01, q.w / 2 / PPM - 0.04), Math.max(0.01, q.h / 2 / PPM - 0.04), 0.04);
+      world.createCollider(cd.setDensity(q.density).setFriction(q.friction).setRestitution(q.restitution), rb); return rb; };
+    const prevV = new Float32Array(B.length * 2), last = new Float32Array(B.length).fill(-9), hits = [];
+    for (let s = 0; s < N; s++) {
+      const ts = s * dt;
+      B.forEach((q, i) => { if (!live[i] && ts >= q.at - 1e-9) { live[i] = add(q); on0[i] = s; prevV[i * 2] = q.vx || 0; prevV[i * 2 + 1] = q.vy || 0; } });
+      if (s > 0) world.step();
+      B.forEach((q, i) => { const rb = live[i], k = (s * B.length + i) * 5; if (!rb) return; const p = rb.translation(), v = rb.linvel();
+        rec[k] = p.x * PPM; rec[k + 1] = p.y * PPM; rec[k + 2] = rb.rotation(); rec[k + 3] = v.x * PPM; rec[k + 4] = v.y * PPM;
+        if (s > on0[i]) { const ex = prevV[i * 2] + g[0] * dt, ey = prevV[i * 2 + 1] + g[1] * dt, dv = Math.hypot(rec[k + 3] - ex, rec[k + 4] - ey);
+          if (dv > pick(o, 'hitMin', 220) && ts - last[i] > 0.08) { hits.push({ t: +ts.toFixed(4), i, x: rec[k], y: rec[k + 1], v: Math.round(dv) }); last[i] = ts; } }
+        prevV[i * 2] = rec[k + 3]; prevV[i * 2 + 1] = rec[k + 4]; });
+    }
+    world.free();
+    const byBody = B.map((_, i) => hits.filter(h => h.i === i));
+    const W = { bodies: B, hits, dt, dur, N,
+      pose(i, lt) { const u = cl(lt / dt, 0, N - 1), s0 = Math.floor(u), s1 = Math.min(N - 1, s0 + 1), f = u - s0;
+        if (on0[i] < 0 || s1 < on0[i] || lt < B[i].at) return { on: false, x: B[i].x, y: B[i].y, a: B[i].angle || 0, vx: 0, vy: 0 };
+        const a = (Math.max(s0, on0[i]) * B.length + i) * 5, b = (s1 * B.length + i) * 5; let da = rec[b + 2] - rec[a + 2]; da -= Math.round(da / (2 * Math.PI)) * 2 * Math.PI;
+        return { on: true, x: lerp(rec[a], rec[b], f), y: lerp(rec[a + 1], rec[b + 1], f), a: rec[a + 2] + da * f, vx: lerp(rec[a + 3], rec[b + 3], f), vy: lerp(rec[a + 4], rec[b + 4], f) }; },
+      // ضغط ومط ديزني من أقرب ضربة قبل lt (قوة الضربة تحدد الكمية)
+      squashOf(i, lt) { const q = B[i], A = q.squash || 0; if (!A) return { sx: 1, sy: 1 }; let h = null; for (const e of byBody[i]) { if (e.t <= lt + 0.001) h = e; else break; }
+        return h ? D.squash(lt, { at: h.t, amount: A * cl(h.v / 1400, 0.25, 1), pre: 0 }) : { sx: 1, sy: 1 }; },
+      draw(X, lt, opt = {}) { const P = ctx.P; B.forEach((q, i) => { const p = W.pose(i, lt); if (!p.on) return; const sq = W.squashOf(i, lt);
+        X.save(); X.translate(p.x, p.y); X.scale(sq.sx, sq.sy); X.rotate(p.a);
+        if (q.draw) q.draw(X, q, p, lt);
+        else if (q.type === 'word') { if (q.fill) { X.fillStyle = q.fill; X.beginPath(); X.roundRect(-q.w / 2, -q.h / 2, q.w, q.h, q.h * 0.26); X.fill(); }
+          ctx.text(X, q.text, 0, q.size * 0.33, { family: q.family, weight: q.weight || 400, size: q.size, color: q.color || P.ink, align: 'center' }); }
+        else if (q.type === 'ball') { X.fillStyle = q.color || P.acc; X.beginPath(); X.arc(0, 0, q.r || 40, 0, Math.PI * 2); X.fill(); }
+        else { X.fillStyle = q.color || P.acc; X.beginPath(); X.roundRect(-q.w / 2, -q.h / 2, q.w, q.h, q.radius != null ? q.radius : Math.min(q.w, q.h) * 0.16); X.fill(); }
+        X.restore(); }); },
+      sfx(op = {}) { const t0 = ctx.scene ? ctx.scene.start : 0, out = []; let lastT = -9;
+        hits.filter(h => h.v >= pick(op, 'min', 350)).forEach(h => { if (h.t - lastT < pick(op, 'gap', 0.09)) return; lastT = h.t;
+          out.push({ type: op.type || 'impact', at: +(t0 + h.t).toFixed(3), gain: +(pick(op, 'max', 1) * cl(h.v / 1600, 0.35, 1)).toFixed(2), pan: +cl((h.x - 540) / 540 * 0.6, -0.6, 0.6).toFixed(2) }); });
+        return out; },
+    };
+    if (G.MOTION && Array.isArray(G.MOTION.cues) && o.sfx !== false) G.MOTION.cues.push(...W.sfx(o.sfx || {}));
+    return W;
+  };
+
   G.FX = FX;
 })();

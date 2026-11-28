@@ -32,7 +32,7 @@
   };
   const MONO = 'ui-monospace, Menlo, Consolas, monospace';
 
-  /* ══ التوكنز: 18 ستايل (17 + مثال مسروق) (من البحث labs: styles-research — الخط من الموجود بالمحرّك بس) ══
+  /* ══ التوكنز: 19 ستايل (18 + مثال مسروق) (من البحث labs: styles-research — الخط من الموجود بالمحرّك بس) ══
      families = عائلات بنك الحركات اللي تناسبه · personality = إيزنق كل الحركات · needsCut = السطح يبدّل خلفية الفيديو (يحتاج قصّ الشخص)
      cues = متى يناسب (يقراها 35_moves.py) · blend = أحلى خلطات · lockAcc = لونه جزء من هويته (ما ياخذ لون هوية المستخدم) */
   const TOK = {
@@ -88,6 +88,10 @@
       palette: { bg: '#F4EFE6', ink: '#1F1D1A', acc: '#C8643B', mut: '#8A847A', paper: '#FFFFFF', line: '#E7E0D4' }, fonts: { display: 'IBM Plex Sans Arabic', body: 'IBM Plex Sans Arabic', num: 'Inter', accent: 'Aref Ruqaa', mono: MONO },
       post: { grain: 0, vignette: 0.06 }, surface: 'devgrid', card: 'white', label: 'chip', person: 'plain', needsCut: true, cues: ['tool', 'skill', 'free', 'launch', 'fact'], blend: ['keynote', 'terminal', 'studio3D'] },
     // 🕵️ ستايل مسروق (35_moves.py steal) — نفس الصيغة + أرقام القص والكابشن والانتقالات المقاسة من الأصل. مثال: references/styles.md §6
+    hairline: { name: 'خط شعرة', desc: 'كل شي خط رفيع واحد ونظيف: مجسّمات أيزومترك وواجهات ترتسم، ولون الهوية بس على الخط المهم — بلا تعبئة ولا توهج ولا ظل', families: ['calm', 'editorial'], personality: 'calm',
+      palette: { bg: '#F3F1EB', ink: '#16150F', acc: '#D97757', mut: 'rgba(22,21,15,.38)', hi: '#D97757', paper: '#F3F1EB' }, fonts: { display: 'Readex Pro', body: 'Readex Pro', num: 'Inter' },
+      post: { grain: 0, vignette: 0 }, surface: 'hairline', card: 'hairline', label: 'hairline', person: 'plain', needsCut: true, sigs: ['hlSolid', 'hlPlate', 'hlUI', 'hlGuide', 'hlDot'],
+      cues: ['how', 'explain', 'parts', 'tech', 'app', 'calm', 'product'], blend: ['keynote', 'blueprint', 'swiss'] },
     floatPanels: { name: "ألواح عائمة", desc: "سماوي ناعم بدواير ضوء، كروت لقطات شاشة عائمة فوق الراس، والشخص مقصوص بلوح مدوّر تحت — كلمتين بخطين", families: ["editorial", "calm"], personality: "clean", palette: {"bg": "#B2CFF4", "ink": "#10141A", "acc": "#16815D", "mut": "#6C717F", "hi": "#F5D547", "paper": "#EDF1F6"}, fonts: {"display": "Readex Pro", "body": "IBM Plex Sans Arabic", "num": "Inter", "hand": "Aref Ruqaa"}, post: {"grain": 0, "vignette": 0.05}, surface: "clean", card: "soft", label: "clean", person: "plain", needsCut: true, density: "heavy", sigs: ["code", "tag"], cues: ["tool", "ai", "tech", "explain", "list"], blend: ["keynote", "terminal", "devCard"], moves: ["blurIn", "dipFade", "zoomWipe", "slideOver", "bentoCut", "terminalType"], cut: {"avgShot": 3.65, "medianShot": 3.79, "cutsPerMin": 15.6, "hook3s": 0, "pace": "هادي", "regularity": 0.46, "hardCuts": 15, "softTransitions": 3, "motionLabel": "ثابت", "beatSync": 0.39}, caption: {"pos": "middle", "size": "l", "box": "none", "anim": "pop", "words": 2, "color": "#10141A", "highlight": "كلمة بخط ثاني مائل (الرقعة) أو كلمة مضبّبة رمادية"}, transitions: ["غمضة بيضا (فريم أبيض) بين كل قسم وقسم — 24 dipFade", "زوم يدخل بالكرت ويقطع على اللي بعده (ZOOM THROUGH CUT) — 14 zoomWipe", "الكروت تطلع من تحت وتكبر بنعومة فوق الراس — 25 slideOver", "الكلمة الثانوية تدخل مضبّبة وتصفى — 2 blurIn", "الخلفية تتبدّل بين الأقسام: سماوي فاتح ← كحلي غامق ← أخضر بشبكة"], notes: ["الشخص دايماً تحت (ثلث الإطار) مقصوص داخل لوح بزوايا مدوّرة، والفوق كله للكروت", "ثلاث كروت طولية جنب بعض وتحت كل واحد كلمة بخط مائل كبير", "لقطات شاشة حقيقية (طرفية، جيت هب، ملفات) مو أيقونات", "كرت أرقام: ثلاث خانات برقم ضخم وتسمية صغيرة", "قصة كل 3.6 ث تقريباً بس الكروت تتحرك داخل اللقطة فالإحساس أسرع"], source: {"note": "مسروق بـsteal من ريل تعليمي (نوفمبر 2026) — مثال الصيغة"} },
   };
   /* ══ ستايلات المستخدم المسروقة (35_moves.py steal) — تنحفظ برّا البلقن (~/.video-ad-editor/styles/*.json) عشان التحديث ما يمسحها.
@@ -133,11 +137,78 @@
     X.fillStyle = o.color || '#000'; X.fillText(s, x, y); const w = X.measureText(s).width; X.restore(); return w; }
   const measure = (X, s, size, family, weight = 700) => { X.save(); X.font = `${weight} ${size}px "${family}"`.replace(`"${MONO}"`, MONO); X.direction = 'rtl'; const w = X.measureText(s).width; X.restore(); return w; };
 
+  /* ══ HL — عدة «خط الشعرة» (الفكرة من hairline لـlucasmarkes، مكتوبة من جديد): خط واحد رفيع، ولون الهوية على خط وحد بس ══
+     القواعد: (1) لا تعبئة ملونة ولا توهج ولا ظل — اللون الوحيد = الخط المهم بلون الهوية، والباقي حبر وحبر باهت
+     (2) المجسّم = حدّه الخارجي + خط طيّة وحد باهت داخل سطحه الفوقي — ولا زاوية عمودية تنرسم، وكل الزوايا مدوّرة
+     (3) الألواح معتمة بلون الخلفية وتنرسم من البعيد للقريب، فما يبين خط وراها · الخطوط المساعدة متقطعة وتنرسم قبل لوحها
+     (4) بلا كلام داخل الرسمة: المعنى بالشكل، والكلمة برّا تحته · (5) الوضع الساكن مصمم (ميلان، تفاوت) مو صف مستوي
+     (6) التتابع من نقطة اللمس: delay = |i − a| × 0.045 · التغيير المنفصل = إيزنق طويل settle (0.7 ث)، والمتصل = نابض
+     P = HL.iso({x, y, scale, rot}) → P(x, y, z) بكسل · HL.solid(X, P, box, o) · HL.plate · HL.ui · HL.guide · HL.dot · HL.line(X, pts, o) */
+  const HL = (() => {
+    const C30 = Math.cos(Math.PI / 6);
+    const bzE = (x1, y1, x2, y2) => { const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+      return k => { k = cl(k); if (k === 0 || k === 1) return k; let a = 0, b = 1, u = k; for (let i = 0; i < 28; i++) { const v = ((ax * u + bx) * u + cx) * u; if (Math.abs(v - k) < 1e-6) break; if (v < k) a = u; else b = u; u = (a + b) / 2; } return ((ay * u + by) * u + cy) * u; }; };
+    const settle = bzE(0.32, 0.72, 0, 1);
+    const iso = (o = {}) => { const ox = o.x ?? 540, oy = o.y ?? 960, s = o.scale ?? 1, c = Math.cos(o.rot || 0), sn = Math.sin(o.rot || 0);
+      const P = (x, y, z = 0) => { const a = x * c - y * sn, b = x * sn + y * c; return [ox + (a - b) * C30 * s, oy + (a + b) * 0.5 * s - z * s]; }; P.s = s; return P; };
+    const flat = (o = {}) => { const ox = o.x || 0, oy = o.y || 0, s = o.scale ?? 1; const P = (x, y) => [ox + x * s, oy + y * s]; P.s = s; return P; };
+    const rrect = (x0, y0, x1, y1, r, n = 6) => { r = Math.max(0, Math.min(r, (x1 - x0) / 2, (y1 - y0) / 2)); const out = [], cs = [[x1 - r, y0 + r, -Math.PI / 2], [x1 - r, y1 - r, 0], [x0 + r, y1 - r, Math.PI / 2], [x0 + r, y0 + r, Math.PI]];
+      cs.forEach(([cx, cy, a0]) => { for (let i = 0; i <= n; i++) { const a = a0 + (i / n) * Math.PI / 2; out.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } }); return out; };
+    const hull = pts => { const p = pts.map(q => [q[0], q[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (p.length < 3) return p;
+      const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+      for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+      for (let i = p.length - 1; i >= 0; i--) { const q = p[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+      return lo.slice(0, -1).concat(up.slice(0, -1)); };
+    const at = (P, ring, z) => ring.map(q => P(q[0], q[1], z));
+    // خط يرتسم: k من 0 لـ1 يرسم جزء من الطول (من أول نقطة) · o: {closed, w, color, dash, cap}
+    const line = (X, pts, o = {}) => { const k = o.k ?? 1; if (k <= 0 || pts.length < 2) return; const P = o.closed ? pts.concat([pts[0]]) : pts;
+      let L = 0; const seg = []; for (let i = 1; i < P.length; i++) { const d = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); seg.push(d); L += d; }
+      let left = L * cl(k); X.save(); X.beginPath(); X.moveTo(P[0][0], P[0][1]);
+      for (let i = 1; i < P.length && left > 0; i++) { const d = seg[i - 1]; if (d <= left) { X.lineTo(P[i][0], P[i][1]); left -= d; } else { const f = left / d; X.lineTo(lerp(P[i - 1][0], P[i][0], f), lerp(P[i - 1][1], P[i][1], f)); left = 0; } }
+      if (o.closed && k >= 1) X.closePath(); X.lineWidth = o.w || 2.2; X.strokeStyle = o.color || '#000'; X.lineJoin = 'round'; X.lineCap = o.cap || 'round'; if (o.dash) X.setLineDash(o.dash); X.stroke(); X.restore(); };
+    const fillPoly = (X, pts, col) => { X.save(); X.beginPath(); pts.forEach((q, i) => (i ? X.lineTo(q[0], q[1]) : X.moveTo(q[0], q[1]))); X.closePath(); X.fillStyle = col; X.fill(); X.restore(); };
+    const ink = (S, o) => ({ ink: o.ink || (S && S.P.ink) || '#16150F', mut: o.mut || (S && S.P.mut) || 'rgba(22,21,15,.38)', acc: o.acc || (S && S.P.acc) || '#D97757', bg: o.bg || (S && S.P.bg) || '#F3F1EB', w: o.lw || 2.2 });   // o.lw = سماكة الخط (o.w بالواجهة = عرضها)
+    /* مجسّم مدوّر: box = {x0,y0,x1,y1, z0=0, z1, r=14, b=6 (عمق الطيّة)} · o: {k (رسم الحد 0..1), crease (رسم الطيّة، افتراضي k بتأخير), hi (الحد بلون الهوية), fill=true (معتم)} */
+    const solid = (X, P, box, o = {}, S) => { const c = ink(S, o), z0 = box.z0 || 0, z1 = box.z1 ?? 40, r = box.r ?? 14, b = box.b ?? 6;
+      const foot = rrect(box.x0, box.y0, box.x1, box.y1, r), top = box.top ? rrect(box.top[0], box.top[1], box.top[2], box.top[3], r) : foot;
+      const sil = hull(at(P, foot, z0).concat(at(P, top, z1))), inner = rrect((box.top || [box.x0])[0] + b, (box.top ? box.top[1] : box.y0) + b, (box.top ? box.top[2] : box.x1) - b, (box.top ? box.top[3] : box.y1) - b, Math.max(0, r - b));
+      const k = o.k ?? 1; if (o.fill !== false && k > 0) fillPoly(X, sil, c.bg);
+      line(X, sil, { k, closed: true, w: c.w, color: o.hi ? c.acc : c.ink });
+      const kc = o.crease ?? cl((k - 0.35) / 0.65); if (kc > 0) line(X, at(P, inner, z1), { k: kc, closed: true, w: c.w * 0.72, color: o.hi === 'top' ? c.acc : c.mut });
+      return { sil, top: at(P, top, z1) }; };
+    // لوح رقيق (شاشة، كرت، رف): مجسّم بسماكة th + خط ثاني للسماكة بدل مجسّم ثاني
+    const plate = (X, P, box, o = {}, S) => solid(X, P, Object.assign({ z1: (box.z0 || 0) + (box.th ?? 10), b: box.b ?? 5 }, box), o, S);
+    const guide = (X, pts, o = {}, S) => line(X, pts, Object.assign({ dash: [7, 9], w: o.lw || 1.6, color: ink(S, o).mut }, o, { w: o.lw || 1.6 }));
+    const dot = (X, p, o = {}, S) => { const c = ink(S, o), r = o.r || 6; X.save(); X.beginPath(); X.arc(p[0], p[1], r, 0, TAU); if (o.on) { X.fillStyle = o.hi ? c.acc : c.ink; X.fill(); } else { X.fillStyle = c.bg; X.fill(); X.lineWidth = c.w * 0.8; X.strokeStyle = o.hi ? c.acc : c.mut; X.stroke(); } X.restore(); };
+    /* واجهة بالخطوط: P = HL.flat({x,y}) أو HL.iso(...) (الواجهة تنرسم على سطح z) · o: {w=420, h=860, z=0, k (0..1 كل العناصر بتتابع), rows=5, hiRow (الصف المهم بلون الهوية), kind:'phone'|'window'|'card'} */
+    const ui = (X, P, o = {}, S) => { const c = ink(S, o), w = o.w || 420, h = o.h || 860, z = o.z || 0, k = o.k ?? 1, kind = o.kind || 'phone', n = o.rows ?? 5, step = 0.08;
+      const kk = i => settle(cl((k * (1 + step * (n + 4)) - i * step))), Q = pts => pts.map(q => P(q[0], q[1], z)), R = kind === 'phone' ? Math.min(w, h) * 0.14 : 22;
+      line(X, Q(rrect(0, 0, w, h, R, 8)), { k: kk(0), closed: true, w: c.w, color: c.ink });
+      if (kind === 'phone') line(X, Q(rrect(w * 0.36, 18, w * 0.64, 40, 11, 4)), { k: kk(1), closed: true, w: c.w * 0.8, color: c.mut });
+      else line(X, Q([[0, 64], [w, 64]]), { k: kk(1), w: c.w * 0.8, color: c.mut });
+      const y0 = kind === 'phone' ? 96 : 104, pad = w * 0.1, hdr = Q(rrect(w - pad - 64, y0, w - pad, y0 + 64, 32, 6));
+      line(X, hdr, { k: kk(2), closed: true, w: c.w * 0.85, color: c.mut });
+      line(X, Q([[w - pad - 90, y0 + 22], [pad + w * 0.25, y0 + 22]]), { k: kk(2), w: c.w, color: c.ink });
+      line(X, Q([[w - pad - 90, y0 + 46], [pad + w * 0.45, y0 + 46]]), { k: kk(3), w: c.w * 0.8, color: c.mut });
+      const rh = Math.min(96, (h - y0 - 240) / Math.max(1, n));
+      for (let i = 0; i < n; i++) { const y = y0 + 110 + i * rh, hi = o.hiRow === i;
+        line(X, Q(rrect(pad, y, w - pad, y + rh - 22, 16, 5)), { k: kk(4 + i), closed: true, w: c.w * (hi ? 1 : 0.8), color: hi ? c.acc : c.mut });
+        line(X, Q([[w - pad - 24, y + (rh - 22) / 2], [pad + 24 + (w - pad * 2) * (0.25 + 0.12 * ((i * 37) % 3)), y + (rh - 22) / 2]]), { k: kk(4 + i), w: c.w, color: hi ? c.acc : c.ink }); }
+      const by = h - 150; line(X, Q(rrect(pad, by, w - pad, by + 78, 39, 7)), { k: kk(4 + n), closed: true, w: c.w, color: o.hiRow === 'cta' ? c.acc : c.ink });
+      return { at: (x, y) => P(x, y, z) }; };
+    // تتابع من نقطة اللمس a (rule 02) + التوقيت المنفصل الطويل
+    const stagger = (i, a, step = 0.045) => Math.abs(i - a) * step;
+    return { iso, flat, rrect, hull, at, line, fill: fillPoly, solid, plate, guide, dot, ui, stagger, settle, ease: settle, DUR: 0.7 };
+  })();
+
   /* ══ السطوح — (X, t, S, o) ترسم الخلفية بدل خلفية الفيديو ══ */
   const SURF = {
     clean(X, t, S) { X.fillStyle = S.P.bg; X.fillRect(0, 0, S.W, S.H); const g = X.createRadialGradient(S.W / 2, S.H * 0.38, 40, S.W / 2, S.H * 0.45, S.H * 0.7);
       g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); X.fillStyle = g; X.fillRect(0, 0, S.W, S.H); },
     solid(X, t, S) { X.fillStyle = S.P.bg; X.fillRect(0, 0, S.W, S.H); },
+    hairline(X, t, S) { X.fillStyle = S.P.bg; X.fillRect(0, 0, S.W, S.H); if (!S._hlg) { S._hlg = mk(S.W, S.H); const g = S._hlg.getContext('2d'), P = HL.iso({ x: S.W / 2, y: S.H / 2, scale: 1 });
+        g.fillStyle = 'rgba(22,21,15,.13)'; for (let i = -24; i <= 24; i++) for (let j = -24; j <= 24; j++) { const p = P(i * 60, j * 60); if (p[0] > -4 && p[0] < S.W + 4 && p[1] > -4 && p[1] < S.H + 4) { g.beginPath(); g.arc(p[0], p[1], 1.6, 0, TAU); g.fill(); } } }
+      X.drawImage(S._hlg, 0, 0); },
     paper(X, t, S) { X.fillStyle = S.P.bg; X.fillRect(0, 0, S.W, S.H); X.save(); X.globalAlpha = 0.35; X.globalCompositeOperation = 'multiply';
       const n = noiseTile(77, 40); for (let y = 0; y < S.H; y += 256) for (let x = 0; x < S.W; x += 256) X.drawImage(n, x, y); X.restore(); },
     kraft(X, t, S) { SURF.paper(X, t, S); const r = rng(5); X.save(); X.strokeStyle = 'rgba(120,90,50,.18)'; X.lineWidth = 1.4;
@@ -189,6 +260,9 @@
   };
   /* ══ الكروت — (X, x, y, w, h, o, S) x,y = الزاوية فوق يسار ══ */
   const CARD = {
+    hairline(X, x, y, w, h, o, S) { const r = o.r ?? 30, P = HL.flat(); X.save(); X.fillStyle = o.fill || S.P.bg; X.beginPath(); X.roundRect(x, y, w, h, r); X.fill(); X.restore();
+      HL.line(X, HL.rrect(x, y + 9, x + w, y + h + 9, r, 8).filter(q => q[1] > y + h * 0.5), { k: o.k ?? 1, w: 1.6, color: S.P.mut });   // خط السماكة تحت
+      HL.line(X, HL.rrect(x, y, x + w, y + h, r, 8), { k: o.k ?? 1, closed: true, w: 2.2, color: o.hi ? S.P.acc : S.P.ink }); },
     soft(X, x, y, w, h, o, S) { X.save(); X.shadowColor = 'rgba(0,0,0,.10)'; X.shadowBlur = 40; X.shadowOffsetY = 14; X.fillStyle = o.fill || '#FFFFFF'; X.beginPath(); X.roundRect(x, y, w, h, o.r ?? 36); X.fill(); X.restore(); },
     glass(X, x, y, w, h, o, S) { const r = o.r ?? 40; X.save(); X.shadowColor = 'rgba(0,0,0,.25)'; X.shadowBlur = 40; X.shadowOffsetY = 16; X.beginPath(); X.roundRect(x, y, w, h, r);
       X.fillStyle = o.fill || 'rgba(28,28,34,.42)'; X.fill(); X.shadowColor = 'transparent'; if (o.backdrop) { X.save(); X.clip(); X.filter = 'blur(24px) saturate(1.4)'; o.backdrop(X); X.filter = 'none'; X.fillStyle = 'rgba(255,255,255,.14)'; X.fillRect(x, y, w, h); X.restore(); }
@@ -219,6 +293,9 @@
   };
   /* ══ الملصق (النص بتوقيع الستايل) — (X, s, x, y, o, S) ؛ o.k = تقدّم الدخول 0..1 (من S.ease) ؛ o.size · o.rot · o.seed · o.color/o.bg ══ */
   const LABEL = {
+    hairline(X, s, x, y, o, S) { const k = o.k ?? 1, size = o.size || 120, wd = measure(X, s, size, S.fonts.display, 300); X.save(); X.globalAlpha *= cl(k * 1.6);
+      txt(X, s, x, y + (1 - HL.settle(k)) * 24, { family: S.fonts.display, weight: o.weight || 300, size, color: o.color || S.P.ink }); X.restore();
+      HL.line(X, [[x + wd / 2, y + size * 0.32], [x - wd / 2, y + size * 0.32]], { k: HL.settle(cl(k * 1.3 - 0.3)), w: 2.2, color: o.hi === false ? S.P.ink : S.P.acc }); },
     clean(X, s, x, y, o, S) { const k = o.k ?? 1; X.save(); X.globalAlpha *= k; X.filter = k < 0.99 ? `blur(${((1 - k) * 14).toFixed(1)}px)` : 'none';
       txt(X, s, x, y + (1 - k) * 36, { family: S.fonts.display, size: o.size || 200, color: o.color || S.P.ink }); X.restore(); },
     notif(X, s, x, y, o, S) { const k = o.k ?? 1, size = o.size || 52, w = Math.min(940, measure(X, s, size, S.fonts.body, 600) + 200), h = size * 2.6, yy = y - (1 - k) * 220;
@@ -276,6 +353,12 @@
   };
   /* ══ التواقيع — عناصر خاصة (X, t, o, S) ══ */
   const SIGS = {
+    // خط الشعرة (HL): o.P = HL.iso/flat (افتراضي أيزو بنص الإطار) — ⛔ بلا كلام داخل الرسمة
+    hlSolid(X, t, o, S) { return HL.solid(X, o.P || HL.iso(), o.box || o, o, S); },
+    hlPlate(X, t, o, S) { return HL.plate(X, o.P || HL.iso(), o.box || o, o, S); },
+    hlUI(X, t, o, S) { return HL.ui(X, o.P || HL.flat({ x: 540 - (o.w || 420) / 2, y: 520 }), o, S); },
+    hlGuide(X, t, o, S) { return HL.guide(X, o.pts, o, S); },
+    hlDot(X, t, o, S) { return HL.dot(X, [o.x, o.y], o, S); },
     tape(X, t, o, S) { X.save(); X.translate(o.x, o.y); X.rotate(o.rot ?? -0.6); X.fillStyle = 'rgba(255,250,230,.75)'; X.fillRect(-55, -18, 110, 36); X.restore(); },
     pin(X, t, o, S) { X.save(); X.fillStyle = 'rgba(0,0,0,.25)'; X.beginPath(); X.arc(o.x + 4, o.y + 6, 13, 0, TAU); X.fill(); X.fillStyle = o.color || '#C8382B'; X.beginPath(); X.arc(o.x, o.y, 13, 0, TAU); X.fill(); X.fillStyle = 'rgba(255,255,255,.6)'; X.beginPath(); X.arc(o.x - 4, o.y - 4, 4, 0, TAU); X.fill(); X.restore(); },
     // خيط أحمر بين دبوسين — o: {a:{x,y}, b:{x,y}, k}
@@ -370,7 +453,7 @@
   /* bundle() (node) — نص styles.js مسبوق بستايلات المستخدم، للمتصفح (render.js / 04_render_frames / 08_safe_check) */
   function bundle() { const fs = require('fs'), u = {}; Object.entries(TOK).forEach(([id, t]) => { if (t.user) u[id] = t; });
     return '/* STYLES_USER — ستايلات المستخدم (35_moves.py steal) */\nglobalThis.STYLES_USER = Object.assign(globalThis.STYLES_USER || {}, ' + JSON.stringify(u) + ');\n' + fs.readFileSync(__filename, 'utf8'); }
-  G.STYLES = { make, resolve, list, vocab, bundle, fontsOf, tokens: TOK, FONT_FILES, version: 1 };
+  G.STYLES = { make, resolve, list, vocab, bundle, fontsOf, tokens: TOK, FONT_FILES, HL, version: 1 };
   if (typeof module !== 'undefined') module.exports = G.STYLES;
 })();
 /* node motion/styles.js --catalog → يكتب motion/styles/catalog.json (يقراه scripts/35_moves.py لاختيار ستايل الفيديو). شغّله بعد أي تعديل بـTOK. */

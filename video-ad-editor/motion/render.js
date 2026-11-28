@@ -96,6 +96,8 @@ function encode(frameDir, fps, out, startNumber = 0, count = null) {
         const f = path.join(dir, `t${t.toFixed(3).padStart(8, '0')}.png`); fs.writeFileSync(f, b64(d)); console.log(`  ✓ ${path.relative(PROJ, f)}  (${Date.now() - t0} ms)`);
       }
       const gpu = await page.evaluate('MOTION.gpu'); if (gpu) console.log('  GPU: ' + gpu);
+      const cues = await page.evaluate('MOTION.cues || []');   // 🔊 ضربات الفيزياء (FX.physics) ← عناصر جاهزة تنضاف لـsfx.json
+      if (cues.length) { fs.writeFileSync(path.join(R, 'physics-sfx.json'), JSON.stringify(cues.sort((a, b) => a.at - b.at), null, 1)); console.log(`  🔊 renders/physics-sfx.json (${cues.length} ضربة — انسخ اللي تبيه لـsfx.json)`); }
       const sheet = await page.evaluate((ts) => MOTION.contactSheet(ts, Math.min(ts.length, 5)), times);
       fs.writeFileSync(path.join(dir, 'contact.png'), b64(sheet)); console.log('  ✓ renders/preview/contact.png');
       return;

@@ -117,6 +117,7 @@ const fbm = (x, y = 0, oct = 4, seed = 0) => { let s = 0, a = .5, f = 1; for (le
 
 /* ─────────────────────────── state ─────────────────────────── */
 const M = G.MOTION = G.MOTION || {};
+M.cues = M.cues || [];   // أصوات تتولّد من المشاهد بـsetup (مثل ضربات FX.physics) — render.js preview يكتبها renders/physics-sfx.json
 M.ready = false; M.error = null; M.version = '1.0';
 const defs = [];                                       // registered scene defs
 M.scene = def => { if (!def || !def.id) throw new Error('MOTION.scene needs {id}'); defs.push(def); return def; };
@@ -739,6 +740,8 @@ function makeCtx(sc) {
     get FX() { return G.FX; },
     // styles.js — ctx.S = ستايل المشروع (null لو ما فيه) · ctx.STYLES للدمج/التبديل داخل مشهد
     get S() { return S.ST; }, get STYLES() { return G.STYLES; },
+    // مبادئ ديزني (moves.js → FX.D): ctx.D.move/squash/lag/arc/stagger/dur… — references/moves.md §3ع
+    get D() { return G.FX && G.FX.D; },
   };
   return ctx;
 }
@@ -754,6 +757,7 @@ async function boot() {
     S.W = proj.width || 1080; S.H = proj.height || 1920; S.fps = proj.fps || 60;
     S.P = Object.assign({ bg: '#F0EBE0', ink: '#1B1A17', acc: '#D97757', clay: '#C15F3C', hi: '#E8A283', mut: '#8A847A' }, proj.palette || {});
     FAMS = Object.assign(FAMS, proj.fonts || {});
+    if (G.FX && G.FX.D) for (const [k, f] of Object.entries(G.FX.D.curves)) if (!E[k]) E[k] = f;   // منحنيات ديزني بالاسم: at(t,a,b,'enter') · kf(…'settle')
     // 🎨 بنك الستايلات (styles.js): project.style = "paperCut" أو "explainer+keynote" — ألوانه وخطوطه للمحرّك كله، وctx.S للمشاهد
     S.ST = null;
     if (proj.style && G.STYLES) {

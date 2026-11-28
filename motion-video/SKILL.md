@@ -19,6 +19,7 @@ description: فيلم موشن قرافيكس ثلاثي الأبعاد بلا �
 5ب. **«اشرح لي شلون يشتغل …» (أي جهاز كآلة ترتسم وتشتغل):** `references/machine-explainer.md` + المثال الشغّال `motion/examples/machine/` (استشوار + مايكرويف). الحقائق من مصدر أول، بعدها الرسم.
 6. **أمثلة من الناس (إلهام، مو نسخ):** `references/examples.md`
 6ب. **إطار ثابت + جدار شرائح 3D — بطلب المستخدم بس** (مو افتراضي): قسم «لقطة وحدة بإطار ثابت» بـ`references/motion-mode.md`، والمثال `motion/examples/stage-wall/`. الموشن بلير (`motionBlur`) ينفع بأي فيلم فيه حركة سريعة.
+6ج. **أدوات 6.11 لأي مشهد:** مبادئ ديزني كتوقيت (`ctx.D.move/squash/lag/arc/stagger`) · عمق الميدان والفوكس يتنقّل (`ctx.FX.depth`) · فيزياء حقيقية حتمية بـRapier، كلمات تطيح وتتكوّم (`await ctx.FX.physics` بـsetup) · ستايل `hairline` (خط شعرة) — كلها بـ`references/moves.md` §3ع.
 7. **بنك الحركات — لوحة لكل فيديو (إلزامي):** `references/moves.md`. قبل أول مشهد: `python3 scripts/35_moves.py plan --title "…"` ← 3 حركات أساسية يدور حولها الفيلم + لهجات للحظات الخاصة، تناديها بـ`ctx.FX.<id>`.
 
 ## ⛔ أسلوبك مع المستخدم
