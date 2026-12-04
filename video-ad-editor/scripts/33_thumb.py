@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """ثمبنيل يوتيوب 16:9 — ثلاث أفكار مختلفة يختار منها (قواعد references/thumbnails.md)
    python3 33_thumb.py <work> "سطر أول|*كلمة مميزة*" [--photo me.png | --video src.mov [--t 3.2]] [--logo a.png] [--x old.png --ok new.png] [--bg "#F0EEE6"]
-   - الصورة: اسأل المستخدم «آخذ صورتك من الفيديو ولا عندك صور تعطيني؟»
+   - الصورة: 🖼️ 6.12 عنده بنك صور (28_cover.py bank)؟ ياخذ منه تلقائياً (--no-bank يوقفه). بلا بنك: اسأل «آخذ صورتك من الفيديو ولا عندك صور تعطيني؟»
      --photo: صورته مقصوصة (خلفية شفافة) · بدونها: يختار أحسن فريم من الفيديو ويقصّه (_cutout.py — ماك).
    - الخلفية كريمية مثل كلود (#F0EEE6 أو bg الثيم لو فاتح) والكلام غامق — --bg يغيّرها.
    - --logo: شعار/شي من محتوى الفيديو (الفكرة B). --x/--ok: قبل/بعد (الفكرة C) — بس لو الفيديو «من كذا لكذا».
@@ -29,6 +29,16 @@ if len(pos) < 2: print(__doc__); sys.exit(1)
 W, title = os.path.abspath(pos[0]), pos[1]
 J = lambda p: p if (not p or os.path.isabs(p)) else os.path.join(W, p)
 photo, logo, xlogo, oklogo = J(arg("--photo")), J(arg("--logo")), J(arg("--x")), J(arg("--ok"))
+if not photo and "--no-bank" not in sys.argv:   # 🖼️ 6.12 عنده بنك صور مفرغة؟ منه أول — مو فريم من الفيديو
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import importlib.util as _iu
+    _sp = _iu.spec_from_file_location("cover28", os.path.join(os.path.dirname(os.path.abspath(__file__)), "28_cover.py")); _c = _iu.module_from_spec(_sp); _sp.loader.exec_module(_c)
+    _d = _c.bank_dir()
+    if _d:
+        _R = _c.bank_rank(_d, title.replace("*", " ").replace("|", " "))
+        if _R:
+            photo = os.path.join(_d, _R[0][2]["file"]); _c.bank_mark_used(_d, _R[0][2]["file"])
+            print(f"🖼️ الثمبنيل من بنك صورك: {_R[0][2]['file']} — {_R[0][2].get('desc', '')}")
 if not photo:   # بلا صورة منه: أحسن فريم من الفيديو نفسه، مقصوص
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import _cutout
     video = J(arg("--video")) or _cutout.find_video(W)

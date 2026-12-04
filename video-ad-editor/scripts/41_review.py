@@ -2,6 +2,8 @@
 """صفحة مراجعة الحلقة — ريلات + كاروسيل بصفحة وحدة: ملاحظة · اعتمد · تحميل (references/review-page.md)
    python3 41_review.py review.json <مجلد_الصفحة>
    python3 41_review.py taste show|add|drop      ← 🆕 6.5 ملف الذوق (ملاحظة نجحت = قاعدة دايمة)
+   python3 41_review.py voice <فيديو.mp4>        ← 🆕 6.12 شاشة مراجعة بالصوت: وقّف وتكلّم، والملاحظة تنحفظ بثانيتها بـreview-notes.json جنب الفيديو
+   python3 41_review.py notes <فيديو.mp4> [--frames] [--done 1,2]   ← الجلسة تقرا الملاحظات (+ فريم كل وحدة) وتعلّم اللي انعملت
 
    review.json (المسارات نسبة لمكانه):
    { "key": "ep1",                       ← اسم ثابت للحلقة (لتخزين الطلبات بالجهاز)
@@ -68,6 +70,272 @@ if len(sys.argv) > 1 and sys.argv[1] == "taste":
         save(R2); print(f"🗑️ شلت القاعدة {n} — الباقي {len(R2)}")
     else: print(__doc__); sys.exit(1)
 
+    sys.exit(0)
+
+if len(sys.argv) > 1 and sys.argv[1] in ("voice", "notes"):
+    # 🆕 6.12 شاشة المراجعة بالصوت — يشغّل الفيديو، يوقفه بأي مكان، يتكلم، والملاحظة تنحفظ مربوطة بالثانية (references/review-page.md §صوت)
+    #   python3 41_review.py voice <فيديو.mp4> [--port 8797] [--no-open]   ← صفحة محلية بكروم (المايك والتعرّف يحتاجون كروم، مو نافذة تطبيق)
+    #   python3 41_review.py notes <فيديو.mp4 | review-notes.json> [--frames] [--done 3,4] [--json]   ← الجلسة تقرا الملاحظات (وفريم كل وحدة)
+    VOICE_PAGE = r'''<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>مراجعة · __NAME__</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#141413;--panel:#1E1E1C;--ink:#F3F1EA;--mut:#9C988C;--acc:#D97757;--rec:#E5484D;--ok:#3FB37F}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:-apple-system,"SF Arabic","Geeza Pro",Tahoma,sans-serif;height:100vh;display:flex;gap:22px;padding:22px;overflow:hidden}
+#left{flex:0 0 auto;width:max(300px,calc((100vh - 200px)*9/16));display:flex;flex-direction:column;align-items:center;gap:12px;height:100%}
+#stage{position:relative;width:100%;aspect-ratio:9/16;max-height:calc(100vh - 200px);background:#000;border-radius:18px;overflow:hidden}
+video{width:100%;height:100%;object-fit:contain;background:#000;cursor:pointer}
+#live{position:absolute;left:14px;right:14px;bottom:16px;background:rgba(20,20,19,.88);border:2px solid var(--rec);border-radius:16px;padding:14px 16px;font-size:22px;line-height:1.5;display:none;backdrop-filter:blur(6px)}
+#live .tag{display:inline-block;background:var(--rec);color:#fff;border-radius:8px;padding:0 10px;font-size:15px;margin-left:8px;vertical-align:3px}
+#live .int{color:var(--mut)}
+#bar{position:relative;width:100%;height:30px;cursor:pointer}
+#bar .tr{position:absolute;top:13px;left:0;right:0;height:4px;background:#3A3936;border-radius:2px}
+#bar .pl{position:absolute;top:13px;right:0;height:4px;background:var(--ink);border-radius:2px}
+#bar .mk{position:absolute;top:6px;width:6px;height:18px;margin-right:-3px;border-radius:3px;background:var(--acc)}
+#bar .mk.done{background:var(--ok);opacity:.6}
+#ctl{display:flex;align-items:center;gap:16px;width:100%;justify-content:space-between}
+#tm{font:600 16px ui-monospace,Menlo,monospace;color:var(--mut);direction:ltr}
+#rec{border:0;border-radius:40px;background:var(--rec);color:#fff;font-weight:800;font-size:20px;font-family:inherit;padding:14px 30px;cursor:pointer;box-shadow:0 8px 24px rgba(229,72,77,.35)}
+#rec.on{background:#fff;color:var(--rec);animation:pulse 1.1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 12px rgba(229,72,77,.25)}}
+#hint{color:var(--mut);font-size:13px;text-align:center;line-height:2}
+kbd{background:#2B2A27;border-radius:6px;padding:1px 8px;font-family:inherit;color:var(--ink)}
+#right{flex:1;min-width:260px;background:var(--panel);border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:12px;height:100%}
+#right h1{font-size:22px} #right .sub{color:var(--mut);font-size:14px}
+#list{list-style:none;padding:0;overflow:auto;flex:1;display:flex;flex-direction:column;gap:10px}
+#list li{background:#262623;border-radius:14px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start;border:2px solid transparent}
+#list li.cur{border-color:var(--acc)} #list li.done{opacity:.5} #list li.done .tx{text-decoration:line-through}
+.t{flex:0 0 auto;background:var(--acc);color:#fff;border:0;border-radius:10px;padding:6px 10px;font:700 15px ui-monospace,Menlo,monospace;cursor:pointer;direction:ltr}
+.tx{flex:1;font-size:19px;line-height:1.55;outline:none;border-radius:8px;padding:2px 6px;min-height:28px}
+.tx:focus{background:#1A1A18}
+.tx:empty:before{content:"(صوت بلا نص — يتفرّغ بالجلسة)";color:var(--mut)}
+.ic{flex:0 0 auto;background:none;border:0;color:var(--mut);font-size:18px;cursor:pointer;padding:4px}
+.ic:hover{color:var(--ink)}
+#empty{color:var(--mut);text-align:center;margin-top:40px;line-height:1.9}
+#err{display:none;background:#3A1C1C;border-radius:12px;padding:10px 14px;color:#FFB4B4;font-size:15px}
+#saved{color:var(--ok);font-size:14px;min-height:18px}
+</style></head><body>
+<div id="left">
+  <div id="stage"><video id="v" preload="auto" playsinline></video>
+    <div id="live"><span class="tag">● أسجّل</span><span id="lt"></span><span class="int" id="li"></span></div></div>
+  <div id="bar"><div class="tr"></div><div class="pl" id="pl"></div></div>
+  <div id="ctl"><button id="rec">🎙️ سجّل ملاحظة</button><div id="tm">0:00.0</div></div>
+  <div id="hint"><kbd>مسافة</kbd> وقّف وشغّل · الزر الأحمر يسجّل عند الثانية الحالية<br><kbd>مسافة</kbd> وأنت تسجّل = احفظ وكمّل · <kbd>Esc</kbd> الغِ · <kbd>→</kbd><kbd>←</kbd> ثانية</div>
+</div>
+<div id="right">
+  <h1>ملاحظاتك</h1><div class="sub">__NAME__ · تنحفظ أول بأول بملف جنب الفيديو — اضغط الوقت يروح له، واضغط النص تعدّله</div>
+  <div id="err"></div><div id="saved"></div>
+  <ul id="list"></ul>
+</div>
+<script>
+const V=document.getElementById('v'), L=document.getElementById('list'), REC=document.getElementById('rec');
+V.src='/video';
+let notes=[], recording=false, recT=0, curId=0, fin='', inter='', sr=null, mr=null, chunks=[], stream=null, srLang='ar-KW';
+const fmt=t=>{t=Math.max(0,t||0);const m=Math.floor(t/60);return m+':'+(t-m*60).toFixed(1).padStart(4,'0')};
+const err=m=>{const e=document.getElementById('err');e.textContent=m;e.style.display=m?'block':'none'};
+const esc=s=>String(s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+async function load(){ try{ const d=await (await fetch('/notes')).json(); notes=d.notes||[]; render(); }catch(e){ err('ما قدرت أقرا الملاحظات'); } }
+async function save(){ try{ await fetch('/notes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({notes})});
+  const s=document.getElementById('saved'); s.textContent='✓ انحفظت'; clearTimeout(save.k); save.k=setTimeout(()=>s.textContent='',1500); }
+  catch(e){ err('⚠️ ما انحفظت — الخادم مسكّر؟ شغّل الأمر من جديد'); } }
+function render(){
+  const N=[...notes].sort((a,b)=>a.t-b.t);
+  L.innerHTML=N.length?'':'<div id="empty">وقّف الفيديو عند أي لقطة واضغط الزر الأحمر وتكلّم<br>مثل: «هني وجهي صاير تحت» · «غيّر الكتابة» · «استخدم الحركة رقم 40»</div>';
+  N.forEach(n=>{ const li=document.createElement('li'); li.dataset.id=n.id; if(n.status==='done') li.classList.add('done');
+    li.innerHTML='<button class="t">'+fmt(n.t)+'</button><div class="tx" contenteditable="true">'+esc(n.text)+'</div><button class="ic" title="انعملت">✓</button><button class="ic" title="امسح">✕</button>';
+    li.querySelector('.t').onclick=()=>{ V.pause(); V.currentTime=n.t; };
+    const tx=li.querySelector('.tx'); tx.onblur=()=>{ const v=tx.innerText.trim(); if(v!==(n.text||'')){ n.text=v; save(); } };
+    tx.onkeydown=e=>{ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); tx.blur(); } };
+    const [ok,del]=li.querySelectorAll('.ic');
+    ok.onclick=()=>{ n.status=n.status==='done'?'open':'done'; save(); render(); };
+    del.onclick=()=>{ if(confirm('تمسح هالملاحظة؟')){ notes=notes.filter(x=>x!==n); save(); render(); } };
+    L.appendChild(li); });
+  marks(); }
+function marks(){ const b=document.getElementById('bar'); b.querySelectorAll('.mk').forEach(x=>x.remove()); const d=V.duration||0; if(!d) return;
+  notes.forEach(n=>{ const m=document.createElement('div'); m.className='mk'+(n.status==='done'?' done':''); m.style.right=(100*n.t/d)+'%'; m.title=n.text||''; b.appendChild(m); }); }
+V.addEventListener('loadedmetadata',marks);
+V.addEventListener('click',()=>V.paused?V.play():V.pause());
+document.getElementById('bar').onclick=e=>{ const r=e.currentTarget.getBoundingClientRect(); if(V.duration) V.currentTime=V.duration*(r.right-e.clientX)/r.width; };
+(function tick(){ document.getElementById('tm').textContent=fmt(V.currentTime)+' / '+fmt(V.duration||0);
+  document.getElementById('pl').style.width=(V.duration?100*V.currentTime/V.duration:0)+'%';
+  const near=notes.filter(n=>Math.abs(n.t-V.currentTime)<0.6).map(n=>String(n.id));
+  L.querySelectorAll('li').forEach(li=>li.classList.toggle('cur',near.includes(li.dataset.id)));
+  requestAnimationFrame(tick); })();
+function live(){ document.getElementById('lt').textContent=fin; document.getElementById('li').textContent=inter; }
+function startSR(){ const C=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!C){ err('التعرّف على الكلام يحتاج كروم — صوتك ينحفظ ويتفرّغ بالجلسة'); return; }
+  sr=new C(); sr.lang=srLang; sr.continuous=true; sr.interimResults=true;
+  sr.onresult=e=>{ inter=''; for(let i=e.resultIndex;i<e.results.length;i++){ const r=e.results[i]; if(r.isFinal) fin+=r[0].transcript.trim()+' '; else inter+=r[0].transcript; } live(); };
+  sr.onerror=e=>{ if(e.error==='language-not-supported'&&srLang!=='ar-SA'){ srLang='ar-SA'; }
+    else if(e.error==='not-allowed') err('كروم ما سمح بالمايك — اضغط القفل جنب العنوان واسمح بالمايكروفون');
+    else if(e.error==='network') err('التعرّف يحتاج نت — صوتك ينحفظ ويتفرّغ بالجلسة'); };
+  sr.onend=()=>{ if(recording){ try{ sr.start(); }catch(e){} } };
+  try{ sr.start(); }catch(e){} }
+async function start(){ if(recording) return; V.pause(); recT=V.currentTime; fin=''; inter=''; err('');
+  curId=notes.reduce((m,n)=>Math.max(m,+n.id||0),0)+1;
+  try{ if(!stream) stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}); }
+  catch(e){ err('ما قدرت أفتح المايك — اسمح له من القفل جنب العنوان'); return; }
+  recording=true; REC.classList.add('on'); REC.textContent='⏹️ خلّصت'; document.getElementById('live').style.display='block'; live();
+  chunks=[]; try{ mr=new MediaRecorder(stream); mr.ondataavailable=e=>e.data.size&&chunks.push(e.data); mr.start(1000); }catch(e){ mr=null; }
+  startSR(); }
+async function stop(resume, cancel){ if(!recording) return; recording=false; REC.classList.remove('on'); REC.textContent='🎙️ سجّل ملاحظة';
+  try{ sr&&sr.stop(); }catch(e){}
+  const id=curId, t=+recT.toFixed(2);
+  await new Promise(r=>setTimeout(r,500));   // آخر كلمة توصل من التعرّف
+  document.getElementById('live').style.display='none';
+  const text=(fin+' '+inter).replace(/\s+/g,' ').trim();
+  if(mr&&mr.state!=='inactive'){ const m=mr; m.onstop=()=>{ if(cancel) return; const b=new Blob(chunks,{type:m.mimeType||'audio/webm'});
+    if(b.size>2000) fetch('/audio?id='+id,{method:'POST',body:b}); }; m.stop(); }
+  if(cancel) return;
+  if(!text&&!(chunks.length)){ return; }
+  notes.push({id,t,text,status:'open',created:new Date().toISOString()}); await save(); render();
+  if(resume) V.play(); }
+REC.onclick=()=>recording?stop(false):start();
+document.addEventListener('keydown',e=>{ const tg=e.target; if(tg.isContentEditable||/INPUT|TEXTAREA/.test(tg.tagName)) return;
+  if(e.code==='Space'){ e.preventDefault(); if(recording) stop(true); else V.paused?V.play():V.pause(); }
+  else if(e.key==='Escape'&&recording){ stop(false,true); }
+  else if(e.code==='ArrowRight'){ V.currentTime=Math.min(V.duration||0,V.currentTime+1); }
+  else if(e.code==='ArrowLeft'){ V.currentTime=Math.max(0,V.currentTime-1); } });
+window.addEventListener('pagehide',()=>navigator.sendBeacon('/bye'));
+load();
+</script></body></html>
+'''
+    import os, sys, json, time, threading, subprocess, datetime, re, urllib.parse
+    from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+
+    def _a(k, d=None):
+        return sys.argv[sys.argv.index(k) + 1] if k in sys.argv and sys.argv.index(k) + 1 < len(sys.argv) else d
+
+    def notes_path(video):
+        d, stem = os.path.dirname(os.path.abspath(video)), os.path.splitext(os.path.basename(video))[0]
+        p = os.path.join(d, "review-notes.json")
+        if os.path.exists(p):
+            try:
+                if json.load(open(p, encoding="utf-8")).get("video") not in (None, os.path.basename(video)):
+                    return os.path.join(d, stem + ".review-notes.json")   # مسودة ثانية بنفس المجلد — ملفها لحاله
+            except Exception: pass
+        return p
+
+    def load_notes(p, video):
+        if os.path.exists(p):
+            try: return json.load(open(p, encoding="utf-8"))
+            except Exception: pass
+        return {"video": os.path.basename(video), "notes": []}
+
+    def save_notes(p, obj):
+        obj["updated"] = datetime.datetime.now().isoformat(timespec="seconds")
+        tmp = p + ".tmp"; json.dump(obj, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1); os.replace(tmp, p)
+
+    fmt = lambda t: "%d:%04.1f" % divmod(float(t), 60)
+
+    if sys.argv[1] == "notes":
+        if len(sys.argv) < 3: print(__doc__); sys.exit(1)
+        src = os.path.abspath(sys.argv[2])
+        if src.endswith(".json"): p = src; obj = json.load(open(p, encoding="utf-8")); video = os.path.join(os.path.dirname(p), obj.get("video", ""))
+        else: video = src; p = notes_path(video); obj = load_notes(p, video)
+        N = sorted(obj.get("notes", []), key=lambda n: n["t"])
+        if _a("--done"):
+            ids = {x.strip() for x in _a("--done").split(",")}
+            for n in obj["notes"]:
+                if str(n["id"]) in ids: n["status"] = "done"
+            save_notes(p, obj); print(f"✅ علّمت {len(ids)} ملاحظة «انعملت»")
+        if "--json" in sys.argv: print(json.dumps(N, ensure_ascii=False, indent=1)); sys.exit(0)
+        if not N: print(f"ما فيه ملاحظات بعد — {p}"); sys.exit(0)
+        fd = os.path.join(os.path.dirname(p), "review-frames")
+        if "--frames" in sys.argv and os.path.exists(video): os.makedirs(fd, exist_ok=True)
+        print(f"🎙️ {len(N)} {'ملاحظة' if len(N) == 1 or len(N) > 10 else ('ملاحظتين' if len(N) == 2 else 'ملاحظات')} على {obj.get('video')} ({p}):")
+        for n in N:
+            fr = ""
+            if "--frames" in sys.argv and os.path.exists(video):
+                fr = os.path.join(fd, f"n{n['id']}_{n['t']:.1f}.jpg")
+                subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{n['t']:.2f}", "-i", video, "-frames:v", "1", "-vf", "scale=540:-2", "-q:v", "4", fr])
+            au = (" 🔊 " + os.path.join(os.path.dirname(p), n["audio"])) if n.get("audio") and not n.get("text") else ""
+            print(f"  {'✅' if n.get('status') == 'done' else '•'} #{n['id']}  {fmt(n['t'])}  {n.get('text') or '(صوت بلا نص — فرّغه بـ18_long_transcribe أو whisper)'}{au}" + (f"\n      فريم: {fr}" if fr else ""))
+        sys.exit(0)
+
+    if len(sys.argv) < 3 or not os.path.exists(sys.argv[2]): print("❌ الاستخدام: 41_review.py voice <فيديو.mp4>"); sys.exit(1)
+    VIDEO = os.path.abspath(sys.argv[2]); NP = notes_path(VIDEO); AUD = os.path.join(os.path.dirname(NP), "review-audio")
+    LOCK = threading.Lock(); LAST = [time.time()]
+    obj = load_notes(NP, VIDEO); obj.setdefault("video", os.path.basename(VIDEO)); save_notes(NP, obj)
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def _send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
+            if isinstance(body, (dict, list)): body = json.dumps(body, ensure_ascii=False)
+            if isinstance(body, str): body = body.encode("utf-8")
+            self.send_response(code); self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            for k, v in (extra or {}).items(): self.send_header(k, v)
+            self.end_headers(); self.wfile.write(body)
+        def do_GET(self):
+            LAST[0] = time.time(); u = urllib.parse.urlparse(self.path)
+            if u.path == "/":
+                return self._send(200, VOICE_PAGE.replace("__NAME__", os.path.basename(VIDEO).replace("<", "")), "text/html; charset=utf-8")
+            if u.path == "/notes":
+                with LOCK: return self._send(200, load_notes(NP, VIDEO))
+            if u.path == "/video":   # مع Range — بلاه كروم ما يقدر يقفز بالفيديو
+                size = os.path.getsize(VIDEO); rng = self.headers.get("Range"); a, b = 0, size - 1
+                m = re.match(r"bytes=(\d*)-(\d*)", rng or "")
+                if m:
+                    if m.group(1): a = int(m.group(1)); b = int(m.group(2)) if m.group(2) else size - 1
+                    else: a = max(0, size - int(m.group(2)))
+                b = min(b, size - 1, a + 8 * 1024 * 1024 - 1)
+                ext = os.path.splitext(VIDEO)[1].lower(); ct = {".mov": "video/quicktime", ".webm": "video/webm"}.get(ext, "video/mp4")
+                self.send_response(206 if m else 200); self.send_header("Content-Type", ct); self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Content-Length", str(b - a + 1))
+                if m: self.send_header("Content-Range", f"bytes {a}-{b}/{size}")
+                self.end_headers()
+                with open(VIDEO, "rb") as f:
+                    f.seek(a); left = b - a + 1
+                    try:
+                        while left > 0:
+                            chunk = f.read(min(262144, left))
+                            if not chunk: break
+                            self.wfile.write(chunk); left -= len(chunk)
+                    except (BrokenPipeError, ConnectionResetError): pass
+                return
+            self._send(404, {"ok": False})
+        def do_POST(self):
+            LAST[0] = time.time(); u = urllib.parse.urlparse(self.path); q = urllib.parse.parse_qs(u.query)
+            body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            if u.path == "/notes":
+                data = json.loads(body.decode("utf-8") or "{}")
+                with LOCK:
+                    o = load_notes(NP, VIDEO); old = {str(n["id"]): n for n in o.get("notes", [])}
+                    o["notes"] = [{**old.get(str(n["id"]), {}), **n} for n in data.get("notes", []) if isinstance(n.get("t"), (int, float))]
+                    save_notes(NP, o)
+                for n in data.get("notes", []):
+                    k = str(n.get("id"))
+                    if k not in old or old[k].get("text") != n.get("text"): print(f"🎙️ #{k} {fmt(n.get('t', 0))} — {n.get('text') or '(صوت)'}", flush=True)
+                return self._send(200, {"ok": True, "file": NP})
+            if u.path == "/audio":
+                nid = re.sub(r"[^0-9A-Za-z_-]", "", (q.get("id") or ["x"])[0]); os.makedirs(AUD, exist_ok=True)
+                open(os.path.join(AUD, f"n{nid}.webm"), "wb").write(body)
+                with LOCK:
+                    o = load_notes(NP, VIDEO)
+                    for n in o["notes"]:
+                        if str(n["id"]) == nid: n["audio"] = f"review-audio/n{nid}.webm"
+                    save_notes(NP, o)
+                return self._send(200, {"ok": True})
+            if u.path == "/bye":
+                threading.Timer(4.0, lambda: (time.time() - LAST[0] > 3.5) and os._exit(0)).start()   # تحديث الصفحة ما يسكّر الخادم
+                return self._send(200, {"ok": True})
+            self._send(404, {"ok": False})
+
+    port = int(_a("--port", "8797")); srv = None
+    for pp in range(port, port + 20):   # منفذ ثابت = كروم يتذكر إذن المايك
+        try: srv = ThreadingHTTPServer(("127.0.0.1", pp), H); port = pp; break
+        except OSError: continue
+    if not srv: sys.exit("❌ ما لقيت منفذ فاضي")
+    url = f"http://localhost:{port}/"
+    print(f"🎙️ شاشة المراجعة: {url}\n   الفيديو: {VIDEO}\n   الملاحظات تنحفظ أول بأول: {NP}\n   (مسافة = وقّف/شغّل · زر التسجيل = ملاحظة صوتية عند الثانية الحالية)", flush=True)
+    if "--no-open" not in sys.argv:
+        chrome = "/Applications/Google Chrome.app"
+        if sys.platform == "darwin" and os.path.exists(chrome): subprocess.Popen(["open", "-a", chrome, url])
+        else: __import__("webbrowser").open(url)
+    threading.Thread(target=lambda: [time.sleep(60) or (time.time() - LAST[0] > 6 * 3600 and os._exit(0)) for _ in iter(int, 1)], daemon=True).start()
+    try: srv.serve_forever()
+    except KeyboardInterrupt: pass
     sys.exit(0)
 
 CAP_MB = 14.0                     # حد ملف المنشور 15 ميقا — نخلي هامش

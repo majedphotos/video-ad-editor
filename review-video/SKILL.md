@@ -27,6 +27,7 @@ description: يمنتج ريل مراجعة منتج 9:16 — تعليق صوت�
 9. **التسليم:** `review.py finish <work>` ثم افتح `qa.jpg`، واقرا السعر والتاريخ والأسماء من الملف النهائي.
 10. **الكفر:** `review.py cover <work>` ثم `python3 scripts/34_phone_preview.py <الكفر>`.
 11. أرسل النسخة الأصلية والخفيفة والكفر، وافتح المجلد.
+12. 🎙️ افتح له شاشة المراجعة بالصوت: `python3 scripts/41_review.py voice <النسخة الأصلية>` بالخلفية، واقرا ملاحظاته بـ`41_review.py notes <الفيديو> --frames` قبل التعديل (`references/review-page.md` §0).
 
 ## ⛔ أسلوبك مع المستخدم
 

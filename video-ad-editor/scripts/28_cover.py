@@ -5,6 +5,7 @@
         [--cut]                     صورته من الفيديو: أحسن فريم مقصوص (_cutout.py — ماك) على خلفية كريمية
         (بلا الاثنين: الفريم كامل بخلفيته — اسأل المستخدم أول: «آخذ صورتك من الفيديو ولا عندك صور تعطيني؟»)
         [--video src.mov] [--t 3.2] [--n 16]   مصدر الفريم (بدون --t: فريم فيه وجه المتكلم أكبر وأوضح — مو شخص ثاني بالبي-رول)
+        [--no-bank]                 لا تاخذ من بنك الصور (لو عنده بنك)
         [--bg "#F0EEE6"]            لون الخلفية مع --photo/--cut (الافتراضي كريمي مثل كلود · "video" = لون خلفية الفيديو نفسه)
         [--x manychat.png]          شعار عليه ✕ (اللي تركته / الخطأ)
         [--ok zorcha.png]           شعار عليه ✓ (البديل / الصح)
@@ -20,6 +21,15 @@
       الكفر ينعرض ≈ 0.12 من حجمه، وأصغر خط مقروء 11 نقطة ⇒ ولا نص تحت 91 بكسل.
       العنوان العربي ≥ 170 · السطر الصغير ≥ 110 · الشعار ≥ 200 · 5 كلمات بالكثير · بلا الحساب (ما ينقرا ومكانه البروفايل).
    ✕/✓ مو قاعدة: بس لو العنوان «من كذا لكذا» (ترك شي لشي). الشعارات صف تحت الوجه — مو على الراس.
+   🖼️ 6.12 بنك الصور: لو المستخدم عنده بنك صور مفرغة (identity.photoBank بـprofile.json، أو VAE_PHOTO_BANK،
+      أو ~/.video-ad-editor/photos/bank.json) — بلا --photo الكفر ياخذ من البنك الصورة اللي تناسب العنوان، ولا فريم من الفيديو أبداً
+      (حتى مع --cut). بلا بنك = الطريقة القديمة. أوامر البنك:
+        python3 28_cover.py bank                              القائمة بالأوصاف (+ وين البنك)
+        python3 28_cover.py bank pick "موضوع الفيديو" [--n 3] [--work W] [--use p07]
+              يرتّب الصور حسب الموضوع (الأوصاف والوسوم) ويبعد عن آخر المستخدمة. --work يكتبها بـtheme.json (outro.photo) لكرت الختام
+        python3 28_cover.py bank add صورة.png … [--dir مجلد]   يضيف صور مفرغة (يقص الفاضي ويصغّر لـ2600) ← بعدها describe
+        python3 28_cover.py bank describe p07 "وصف" --tags "كاميرا,تصوير" [--outfit "…"] [--pose "…"]
+        python3 28_cover.py bank sheet                        لوحة مرقّمة بكل الصور (bank_sheet.jpg) — شوفها قبل ما تختار
    يطلّع: cover.jpg (1080×1920) + cover_grid.jpg (معاينة: 9:16 · 4:5 · 1:1 جنب بعض) — اعرض الثانية."""
 import sys, os, json, subprocess, tempfile, html
 import numpy as np
@@ -27,6 +37,109 @@ from PIL import Image
 
 SQ0, SQ1 = 420, 1500          # المربع الآمن 1:1 بنص 9:16
 VF_FRAMES, VF_ENCODE = [__import__("re").search(_n + r"='([^']+)'", open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "_compat.sh"), encoding="utf-8").read()).group(1) for _n in ("VF_FRAMES", "VF_ENCODE")]   # 🎨 ألوان مطابقة للأصل — المصدر الواحد _compat.sh
+
+# ---------- 🖼️ 6.12 بنك الصور المفرغة (كفر + ختام) — المسار من إعدادات المستخدم، ولا مسار ثابت بالكود ----------
+def bank_dir():
+    """مجلد البنك أو None: VAE_PHOTO_BANK ← profile.identity.photoBank ← ~/.video-ad-editor/photos (لو فيه bank.json)."""
+    home = os.path.join(os.path.expanduser("~"), ".video-ad-editor")
+    cands = [os.environ.get("VAE_PHOTO_BANK", "")]
+    try: cands.append(((json.load(open(os.path.join(home, "profile.json"), encoding="utf-8")).get("identity") or {}).get("photoBank")) or "")
+    except Exception: pass
+    cands.append(os.path.join(home, "photos"))
+    for c in cands:
+        c = os.path.expanduser(c or "")
+        if c and os.path.exists(os.path.join(c, "bank.json")): return c
+    return None
+def bank_load(d):
+    b = json.load(open(os.path.join(d, "bank.json"), encoding="utf-8"))
+    return b if isinstance(b, dict) else {"photos": b}
+def bank_save(d, b):
+    tmp = os.path.join(d, ".bank.json.tmp"); json.dump(b, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1); os.replace(tmp, os.path.join(d, "bank.json"))
+def _norm(t):
+    import re
+    t = re.sub(r"[\u064B-\u0652\u0640]", "", str(t or "").lower())
+    for a, b in (("أ", "ا"), ("إ", "ا"), ("آ", "ا"), ("ة", "ه"), ("ى", "ي")): t = t.replace(a, b)
+    NUM = {"1": "واحد", "2": "اثنين", "3": "ثلاث", "١": "واحد", "٢": "اثنين", "٣": "ثلاث"}
+    STOP = {"علي", "في", "من", "عن", "مع", "هذا", "هذي", "اللي", "الي", "كل", "شي", "او", "ثم", "بس", "لين", "عند", "يا", "ما", "لا", "هو", "هي", "انت", "the", "and", "for"}
+    out = []
+    for w in re.findall(r"[\w]+", t):
+        if w in NUM: out += [NUM[w], "رقم"]; continue
+        for pre in ("وبال", "وال", "بال", "فال", "كال", "لل", "ال"):
+            if w.startswith(pre) and len(w) - len(pre) >= 3: w = w[len(pre):]; break
+        if len(w) > 1 and w not in STOP: out.append(w)
+    return out
+def bank_rank(d, topic, full=False):
+    b = bank_load(d); used = b.get("used", [])[-4:]; tw = _norm(topic); out = []
+    for p in b.get("photos", []):
+        if p.get("off") or not os.path.exists(os.path.join(d, p["file"])): continue
+        words = _norm(" ".join([p.get("desc", ""), p.get("pose", ""), p.get("outfit", ""), p.get("mood", "")] + list(p.get("tags", []))))
+        hit = sorted({w for w in tw for v in words if w == v or (len(w) >= 4 and len(v) >= 4 and (w.startswith(v) or v.startswith(w)))})
+        sc = 2.0 * len(hit) + (0.5 if p.get("hero") else 0) - (1.5 * (used[::-1].index(p["file"]) < 2 if p["file"] in used else 0)) - (0.6 if p["file"] in used else 0)
+        if full and p.get("frame") == "cut": sc -= 3     # كفر الريل: الصورة الكاملة (الجسم ينقطع عند حافة الإطار) — المقصوصة تطلع طايرة
+        out.append((sc, hit, p))
+    out.sort(key=lambda x: -x[0]); return out
+def bank_mark_used(d, f):
+    b = bank_load(d); b["used"] = (b.get("used", []) + [f])[-20:]; bank_save(d, b)
+def bank_cmd(a):
+    d = arg("--dir", "") or bank_dir(); cmd = a[0] if a else "list"
+    if cmd == "add":
+        d = d or os.path.join(os.path.expanduser("~"), ".video-ad-editor", "photos"); os.makedirs(d, exist_ok=True)
+        b = bank_load(d) if os.path.exists(os.path.join(d, "bank.json")) else {"version": 1, "photos": []}
+        n = max([int(p["file"][1:3]) for p in b["photos"] if p["file"][1:3].isdigit()] + [0])
+        for src in [x for x in a[1:] if not x.startswith("--") and x != arg("--dir", "")]:
+            im = Image.open(src).convert("RGBA"); al = np.asarray(im)[:, :, 3]
+            if al.min() > 10: print(f"⚠️ {src}: مو مفرغة (ما فيها شفافية) — تخطيتها"); continue
+            ys, xs = np.where(al > 20); im = im.crop((max(0, xs.min() - 20), max(0, ys.min() - 20), min(im.width, xs.max() + 21), min(im.height, ys.max() + 21)))
+            if im.height > 2600: im = im.resize((round(im.width * 2600 / im.height), 2600), Image.LANCZOS)
+            n += 1; f = f"p{n:02d}.png"; im.save(os.path.join(d, f), optimize=True)
+            al = np.asarray(im)[:, :, 3]; cut = bool(al[-3:].max() > 40)
+            fb = face_box(os.path.join(d, f), os.path.join(d, ".bt"))
+            b["photos"].append({"file": f, "src": os.path.basename(src), "desc": "", "tags": [], "pose": "", "outfit": "",
+                                "frame": "cut" if cut else "full", "w": im.width, "h": im.height,
+                                "face": {k: round(v) for k, v in fb.items()} if fb else None})
+            print(f"＋ {f} ← {os.path.basename(src)}" + ("" if fb else "  (⚠️ ما بان وجه)"))
+        bank_save(d, b); print(f"✅ البنك: {d} — {len(b['photos'])} صورة. اكتب وصف كل وحدة: 28_cover.py bank describe pNN \"…\" --tags \"…\"")
+        return
+    if not d: print("ما فيه بنك صور — الكفر بالطريقة القديمة. تسويه: 28_cover.py bank add صور.png …"); return
+    b = bank_load(d)
+    if cmd == "describe":
+        f = a[1] if a[1].endswith(".png") else a[1] + ".png"
+        for p in b["photos"]:
+            if p["file"] == f:
+                p["desc"] = a[2]
+                if arg("--tags", ""): p["tags"] = [t.strip() for t in arg("--tags", "").replace("،", ",").split(",") if t.strip()]
+                for k in ("outfit", "pose", "mood"):
+                    if arg("--" + k, ""): p[k] = arg("--" + k, "")
+                if "--hero" in sys.argv: p["hero"] = True
+                if "--off" in sys.argv: p["off"] = True
+                bank_save(d, b); print(f"✅ {f}: {p['desc']}"); return
+        sys.exit(f"❌ ما لقيت {f}")
+    if cmd == "sheet":
+        P = [p for p in b["photos"] if os.path.exists(os.path.join(d, p["file"]))]; cw, ch, cols = 240, 340, 8
+        from PIL import ImageDraw
+        sh = Image.new("RGB", (cols * cw, ((len(P) + cols - 1) // cols) * ch), (235, 232, 226)); dr = ImageDraw.Draw(sh)
+        for i, p in enumerate(P):
+            im = Image.open(os.path.join(d, p["file"])).convert("RGBA"); im.thumbnail((cw - 10, ch - 34))
+            x, y = (i % cols) * cw, (i // cols) * ch; sh.paste(im, (x + (cw - im.width) // 2, y + 4), im); dr.text((x + 6, y + ch - 26), p["file"][:-4], fill=(200, 60, 40))
+        out = os.path.join(d, "bank_sheet.jpg"); sh.save(out, quality=82); print(out); return
+    if cmd == "pick":
+        topic = " ".join(x for x in a[1:2]); R = bank_rank(d, topic); use = arg("--use", "")
+        if use:
+            R = [r for r in R if r[2]["file"] in (use, use + ".png")] or sys.exit(f"❌ ما لقيت {use}")
+        if not R: sys.exit("❌ البنك فاضي")
+        for sc, hit, p in R[:int(arg("--n", 3))]:
+            print(f"{p['file']}  {sc:+.1f}  {p.get('desc', '')}" + (f"  ← {'، '.join(hit)}" if hit else ""))
+        best = os.path.join(d, R[0][2]["file"]); print("➜", best)
+        work = arg("--work", "")
+        if work:
+            tp = os.path.join(work, "theme.json"); t = json.load(open(tp, encoding="utf-8")) if os.path.exists(tp) else {}
+            if isinstance(t.get("outro"), dict): t["outro"]["photo"] = best
+            t["photo"] = best; json.dump(t, open(tp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+            print(f"   انكتبت بـtheme.json (photo" + (" + outro.photo)" if isinstance(t.get("outro"), dict) else ")"))
+        bank_mark_used(d, R[0][2]["file"]); return
+    print(f"🖼️ بنك الصور: {d} — {len(b['photos'])} صورة")
+    for p in b["photos"]:
+        print(f"  {p['file']}{' ⛔' if p.get('off') else ''}{' ⭐' if p.get('hero') else ''}  {p.get('desc') or '(بلا وصف)'}" + (f"  [{'، '.join(p.get('tags', []))}]" if p.get("tags") else ""))
 
 def arg(n, d):
     return type(d)(sys.argv[sys.argv.index(n) + 1]) if n in sys.argv else d
@@ -78,13 +191,19 @@ def hexc(c):
     return "#%02X%02X%02X" % tuple(int(v) for v in c)
 
 def main():
-    flags = ("--video", "--t", "--n", "--photo", "--bg", "--x", "--ok", "--first", "--hold")
+    flags = ("--video", "--t", "--n", "--photo", "--bg", "--x", "--ok", "--first", "--hold", "--topic")
     cut = "--cut" in sys.argv
     pos = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith("--") and sys.argv[i - 1] not in flags]
     if len(pos) < 2: print(__doc__); sys.exit(1)
     W, title = os.path.abspath(pos[0]), pos[1]; eyebrow = pos[2] if len(pos) > 2 else ""
     J = lambda p: p if (not p or os.path.isabs(p)) else os.path.join(W, p)
     photo, xlogo, oklogo, first = J(arg("--photo", "")), J(arg("--x", "")), J(arg("--ok", "")), J(arg("--first", ""))
+    if not photo and "--no-bank" not in sys.argv and bank_dir():
+        d = bank_dir(); R = bank_rank(d, (eyebrow + " " + title).replace("*", " ").replace("|", " ") + " " + arg("--topic", ""), full=True)
+        if R:
+            photo = os.path.join(d, R[0][2]["file"]); bank_mark_used(d, R[0][2]["file"])
+            print(f"🖼️ الكفر من بنك صورك: {R[0][2]['file']} — {R[0][2].get('desc', '')}  (غيّرها بـ--photo؛ البدائل: 28_cover.py bank pick \"…\")")
+            if cut: print("   ⛔ --cut انتجاهل: عندك بنك صور، والكفر ما ياخذ فريم من الفيديو (--no-bank لو تبي الفريم)"); cut = False
     video = arg("--video", "")
     if not video:
         for c in ["src_sdr.mov", "src_fixed.mov", "src.mov", "src.mp4", "ad-master.mp4", "ad-final.mp4"]:   # المصدر أول: النسخة النهائية فيها كابشن محروق
@@ -245,4 +364,5 @@ def main():
     print(msg + (f" · تيك توك: الثانية {t:.2f}" if t >= 0 and not photo else ""))
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) > 1 and sys.argv[1] == "bank": bank_cmd(sys.argv[2:])
+    else: main()

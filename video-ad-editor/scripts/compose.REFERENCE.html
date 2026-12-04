@@ -73,7 +73,10 @@ function init(d){
     if(st.brNeed&&typeof BR_NEED==='object'){ for(const k in st.brNeed) BR_NEED[k]=st.brNeed[k]; }
     if(Array.isArray(st.gen)) GEN=st.gen.map(g=>({...g})); if(st.genFrames) GEN_FR=st.genFrames; }
   if(t.stack&&typeof t.stack==='object') STK={...STK,...t.stack};   /* «طبقات» — theme.json ← stack:{fill,shade,accent,font,weight} */
-  return Promise.all([preloadBroll(),preloadGen(),preloadStack(),fontReady()]);   /* يرجّع Promise — المحرّك ينتظر تحميل لقطات البي-رول وأقنعة «طبقات» (إن وُجدت) */
+  /* 🖼️ 6.12 كرت الختام بصورته المفرغة (outro.photo ← 28_cover.py bank pick --work) — بلاها الكرت القديم نفسه */
+  let _op=null; OPBOX=null; OPHOTO=null; if(OUTRO_T.photo){ OPHOTO=new Image(); const u=String(OUTRO_T.photo); OPHOTO.src=/^(\/|[A-Za-z]:\\)/.test(u)?'file://'+encodeURI(u.replace(/\\/g,'/')):u;
+    _op=new Promise(r=>{OPHOTO.onload=r;OPHOTO.onerror=()=>{console.error('⚠️ outro.photo ما انفتحت:',u);OPHOTO=null;r();};}); }
+  return Promise.all([preloadBroll(),preloadGen(),preloadStack(),fontReady(),_op]);   /* يرجّع Promise — المحرّك ينتظر تحميل لقطات البي-رول وأقنعة «طبقات» (إن وُجدت) */
 }
 /* ⛔ 28 سبتمبر: خط الثيم لازم يكتمل **بحروفه العربية** قبل أول رسم — قوقل فونتس يقسم الخط لأجزاء، و document.fonts.load
    بلا نص عربي ينزّل الجزء اللاتيني بس؛ فأي قياس (طبقات، كشيدة، التفاف الكابشن) ينحسب بخط بديل أضيق ~20٪.
@@ -1060,7 +1063,17 @@ function stickers(t){
 /* ---------- outro ---------- */
 let RECAP=[['شيل السكتات'],['كابشن لحظي'],['موشن قرافيكس'],['حل اتجاه العربي']];
 let OUTRO_T={l1:'كل اللي شفته — الكت والكابشن والزوم والموشن',l2:'سواه كلود بروحه',cta:'علّق بكلمة',word:'فيديو',sub:'والملف كامل يوصلك على الخاص'};
+let OPHOTO=null, OPBOX=null;
+function opBox(){ if(OPBOX) return OPBOX;   /* حدود الصورة المفرغة (الراس والجسم) — مرة وحدة */
+  const im=OPHOTO, k=Math.min(1,400/im.naturalHeight), w=Math.max(1,Math.round(im.naturalWidth*k)), h=Math.max(1,Math.round(im.naturalHeight*k));
+  const c=document.createElement('canvas'); c.width=w; c.height=h; const g=c.getContext('2d'); g.drawImage(im,0,0,w,h);
+  const a=g.getImageData(0,0,w,h).data; let top=h,bot=0; for(let y=0;y<h;y++)for(let x=0;x<w;x++) if(a[(y*w+x)*4+3]>40){ if(y<top)top=y; bot=y; break; }
+  const band=Math.max(1,Math.round((bot-top)*0.12)); let l=w,r=0; for(let y=top;y<top+band;y++)for(let x=0;x<w;x++) if(a[(y*w+x)*4+3]>40){ if(x<l)l=x; if(x>r)r=x; }
+  let cut=false; for(let x=0;x<w;x++) if(a[((h-1)*w+x)*4+3]>40){cut=true;break;}   /* الصورة مقصوصة من تحت (نص علوي)؟ */
+  return OPBOX={top:top/k,bot:bot/k,cx:((l+r)/2)/k,cut};
+}
 function outro(t){ const s=VEND; if(t<s)return;
+  if(OPHOTO&&OPHOTO.naturalWidth) return outroPhoto(t);
   const wipe=eio(pr(t,s,s+0.45)), top=H*(1-wipe);
   X.save();X.fillStyle=BG;X.fillRect(0,top,W,H);
   X.beginPath();X.rect(0,top,W,H);X.clip();X.translate(0,top);
@@ -1095,6 +1108,37 @@ function outro(t){ const s=VEND; if(t<s)return;
     const lg=LOGO.naturalWidth?54+18:0, ht=HANDLE,hw=X.measureText(ht).width,tot=lg+hw,sx=540-tot/2;   /* بلا شعار: الحساب وحده بالنص (كان يسقط المشهد) */
     if(lg) X.drawImage(LOGO,sx,1540-27,54,54);
     T(ht,sx+lg,1542,'700 40px '+FONT,INK,'left','ltr');X.restore();}
+  X.restore();}
+/* 🖼️ 6.12 الختام بصورته: الكلام فوق، وهو يطلع من تحت والجسم مقطوع عند حافة الإطار (قاعدة: لا رجول معلقة) */
+function outroPhoto(t){ const s=VEND;
+  const wipe=eio(pr(t,s,s+0.45)), top=H*(1-wipe);
+  X.save();X.fillStyle=BG;X.fillRect(0,top,W,H);
+  X.beginPath();X.rect(0,top,W,H);X.clip();X.translate(0,top);
+  const ap=d=>pr(t,s+d,s+d+0.42);
+  const b=opBox(), HEAD=900, sc=(1920-HEAD)/((b.cut?1:0.6)*(b.bot-b.top)), pw=OPHOTO.naturalWidth*sc, ph=OPHOTO.naturalHeight*sc;
+  let a=ap(0.25);
+  if(a>0){ const up=(1-back(Math.min(1,a)))*260, br=Math.sin((t-s)*1.3)*4;
+    X.save(); X.globalAlpha=Math.min(1,a*1.6);
+    X.drawImage(OPHOTO,540-b.cx*sc,HEAD-b.top*sc+up+Math.abs(br),pw,ph); X.restore(); }
+  a=ap(0.42);
+  if(a>0&&(OUTRO_T.l1||OUTRO_T.l2)){X.save();X.globalAlpha=a;
+    T(OUTRO_T.l1,540,236+(1-ease(a))*14,'700 40px '+FONT,MUT);
+    T(OUTRO_T.l2,540,296+(1-ease(a))*14,'700 40px '+FONT,MUT);X.restore();}
+  a=ap(0.6);
+  if(a>0){X.save();X.globalAlpha=a;const k=(0.94+0.06*back(Math.min(1,a)))*(1+0.014*Math.sin((t-s-0.6)*2.4));
+    X.translate(540,440);X.scale(k,k);X.translate(-540,-440);
+    T(OUTRO_T.cta,540,440,'900 88px '+FONT,INK);
+    if(OUTRO_T.word){ X.font='900 100px '+FONT;const w=X.measureText(OUTRO_T.word).width+96;
+      sh(40,16,0.22);X.fillStyle=ACC;rr(540-w/2,530,w,148,44);X.fill();nsh();
+      T(OUTRO_T.word,540,606,'900 100px '+FONT,onACC()); }
+    X.restore();}
+  a=ap(0.9);
+  if(a>0&&OUTRO_T.sub){X.save();X.globalAlpha=a;T(OUTRO_T.sub,540,748,'700 42px '+FONT,MUT);X.restore();}
+  a=ap(1.1);
+  if(a>0&&HANDLE){X.save();X.globalAlpha=a;X.font='700 40px '+FONT;X.direction='ltr';
+    const lg=LOGO.naturalWidth?54+18:0, hw=X.measureText(HANDLE).width, sx=540-(lg+hw)/2, y=OUTRO_T.sub?820:760;
+    if(lg) X.drawImage(LOGO,sx,y-27,54,54);
+    T(HANDLE,sx+lg,y+2,'700 40px '+FONT,INK,'left','ltr');X.restore();}
   X.restore();}
 /* ---------- master ---------- */
 function draw(t){
