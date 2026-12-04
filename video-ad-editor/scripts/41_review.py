@@ -123,7 +123,7 @@ kbd{background:#2B2A27;border-radius:6px;padding:1px 8px;font-family:inherit;col
     <div id="live"><span class="tag">● أسجّل</span><span id="lt"></span><span class="int" id="li"></span></div></div>
   <div id="bar"><div class="tr"></div><div class="pl" id="pl"></div></div>
   <div id="ctl"><button id="rec">🎙️ سجّل ملاحظة</button><div id="tm">0:00.0</div></div>
-  <div id="hint"><kbd>مسافة</kbd> وقّف وشغّل · الزر الأحمر يسجّل عند الثانية الحالية<br><kbd>مسافة</kbd> وأنت تسجّل = احفظ وكمّل · <kbd>Esc</kbd> الغِ · <kbd>→</kbd><kbd>←</kbd> ثانية</div>
+  <div id="hint"><kbd>Enter</kbd> وقّف وسجّل ملاحظة — وضغطة ثانية تحفظ وتكمّل الفيديو<br><kbd>مسافة</kbd> وقّف وشغّل بلا تسجيل · <kbd>مسافة</kbd> وأنت تسجّل = احفظ وكمّل · <kbd>Esc</kbd> الغِ · <kbd>→</kbd><kbd>←</kbd> ثانية</div>
 </div>
 <div id="right">
   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h1>ملاحظاتك</h1><button id="fin">✅ خلصت — أرسل الملاحظات</button></div><div class="sub">__NAME__ · تنحفظ أول بأول بملف جنب الفيديو — اضغط الوقت يروح له، واضغط النص تعدّله</div>
@@ -198,6 +198,7 @@ async function stop(resume, cancel){ if(!recording) return; recording=false; REC
   if(resume) V.play(); }
 REC.onclick=()=>recording?stop(false):start();
 document.addEventListener('keydown',e=>{ const tg=e.target; if(tg.isContentEditable||/INPUT|TEXTAREA/.test(tg.tagName)) return;
+  if(e.code==='Enter'||e.code==='NumpadEnter'){ e.preventDefault(); if(recording) stop(true); else start(); return; }   // زر الملاحظة السريعة: يوقف ويفتح المايك، وضغطة ثانية تحفظ وتكمّل
   if(e.code==='Space'){ e.preventDefault(); if(recording) stop(true); else V.paused?V.play():pauseBack(); }
   else if(e.key==='Escape'&&recording){ stop(false,true); }
   else if(e.code==='ArrowRight'){ V.currentTime=Math.min(V.duration||0,V.currentTime+1); }
@@ -347,7 +348,7 @@ load();
         except OSError: continue
     if not srv: sys.exit("❌ ما لقيت منفذ فاضي")
     url = f"http://localhost:{port}/"
-    print(f"🎙️ شاشة المراجعة: {url}\n   الفيديو: {VIDEO}\n   الملاحظات تنحفظ أول بأول: {NP}\n   (مسافة = وقّف/شغّل · زر التسجيل = ملاحظة صوتية عند الثانية الحالية)", flush=True)
+    print(f"🎙️ شاشة المراجعة: {url}\n   الفيديو: {VIDEO}\n   الملاحظات تنحفظ أول بأول: {NP}\n   (Enter = وقّف وسجّل، وEnter ثانية تحفظ وتكمّل · مسافة = وقّف/شغّل بس)", flush=True)
     if "--no-open" not in sys.argv:
         chrome = "/Applications/Google Chrome.app"
         if sys.platform == "darwin" and os.path.exists(chrome): subprocess.Popen(["open", "-a", chrome, url])
