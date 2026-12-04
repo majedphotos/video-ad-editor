@@ -85,6 +85,7 @@ body{background:var(--bg);color:var(--ink);font-family:-apple-system,"SF Arabic"
 #left{flex:0 0 auto;width:max(300px,calc((100vh - 200px)*9/16));display:flex;flex-direction:column;align-items:center;gap:12px;height:100%}
 #stage{position:relative;width:100%;aspect-ratio:9/16;max-height:calc(100vh - 200px);background:#000;border-radius:18px;overflow:hidden}
 video{width:100%;height:100%;object-fit:contain;background:#000;cursor:pointer}
+#ink{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
 #live{position:absolute;left:14px;right:14px;bottom:16px;background:rgba(20,20,19,.88);border:2px solid var(--rec);border-radius:16px;padding:14px 16px;font-size:22px;line-height:1.5;display:none;backdrop-filter:blur(6px)}
 #live .tag{display:inline-block;background:var(--rec);color:#fff;border-radius:8px;padding:0 10px;font-size:15px;margin-left:8px;vertical-align:3px}
 #live .int{color:var(--mut)}
@@ -119,11 +120,11 @@ kbd{background:#2B2A27;border-radius:6px;padding:1px 8px;font-family:inherit;col
 #sent{display:none;position:fixed;inset:0;background:rgba(10,10,9,.86);color:var(--ink);font-size:30px;font-weight:800;align-items:center;justify-content:center;text-align:center;line-height:1.8;z-index:9}
 </style></head><body>
 <div id="left">
-  <div id="stage"><video id="v" preload="auto" playsinline></video>
+  <div id="stage"><video id="v" preload="auto" playsinline></video><canvas id="ink"></canvas>
     <div id="live"><span class="tag">● أسجّل</span><span id="lt"></span><span class="int" id="li"></span></div></div>
   <div id="bar"><div class="tr"></div><div class="pl" id="pl"></div></div>
   <div id="ctl"><button id="rec">🎙️ سجّل ملاحظة</button><div id="tm">0:00.0</div></div>
-  <div id="hint"><kbd>Enter</kbd> وقّف وسجّل ملاحظة — وضغطة ثانية تحفظ وتكمّل الفيديو<br><kbd>مسافة</kbd> وقّف وشغّل بلا تسجيل · <kbd>مسافة</kbd> وأنت تسجّل = احفظ وكمّل · <kbd>Esc</kbd> الغِ · <kbd>→</kbd><kbd>←</kbd> ثانية</div>
+  <div id="hint"><kbd>Enter</kbd> وقّف وسجّل ملاحظة — وضغطة ثانية تحفظ وتكمّل الفيديو<br><kbd>مسافة</kbd> وقّف وشغّل بلا تسجيل · <kbd>مسافة</kbd> وأنت تسجّل = احفظ وكمّل · <kbd>Esc</kbd> الغِ · <kbd>→</kbd><kbd>←</kbd> ثانية<br>✏️ <b>ارسم بالماوس على الفيديو</b> دائرة على المكان اللي تقصده — ينحفظ مع الملاحظة · <kbd>⌫</kbd> يمسح آخر خط</div>
 </div>
 <div id="right">
   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h1>ملاحظاتك</h1><button id="fin">✅ خلصت — أرسل الملاحظات</button></div><div class="sub">__NAME__ · تنحفظ أول بأول بملف جنب الفيديو — اضغط الوقت يروح له، واضغط النص تعدّله</div>
@@ -146,8 +147,8 @@ function render(){
   const N=[...notes].sort((a,b)=>a.t-b.t);
   L.innerHTML=N.length?'':'<div id="empty">وقّف الفيديو عند أي لقطة واضغط الزر الأحمر وتكلّم<br>مثل: «هني وجهي صاير تحت» · «غيّر الكتابة» · «استخدم الحركة رقم 40»</div>';
   N.forEach(n=>{ const li=document.createElement('li'); li.dataset.id=n.id; if(n.status==='done') li.classList.add('done');
-    li.innerHTML='<button class="t">'+fmt(n.t)+'</button><div class="tx" contenteditable="true">'+esc(n.text)+'</div><button class="ic" title="انعملت">✓</button><button class="ic" title="امسح">✕</button>';
-    li.querySelector('.t').onclick=()=>{ V.pause(); V.currentTime=n.t; };
+    li.innerHTML='<button class="t">'+fmt(n.t)+(n.marks&&n.marks.length?' ✏️':'')+'</button><div class="tx" contenteditable="true">'+esc(n.text)+'</div><button class="ic" title="انعملت">✓</button><button class="ic" title="امسح">✕</button>';
+    li.querySelector('.t').onclick=()=>{ V.pause(); V.currentTime=n.t; ink=[]; ghost=n.marks||[]; draw(); };
     const tx=li.querySelector('.tx'); tx.onblur=()=>{ const v=tx.innerText.trim(); if(v!==(n.text||'')){ n.text=v; save(); } };
     tx.onkeydown=e=>{ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); tx.blur(); } };
     const [ok,del]=li.querySelectorAll('.ic');
@@ -157,7 +158,28 @@ function render(){
   marks(); }
 function marks(){ const b=document.getElementById('bar'); b.querySelectorAll('.mk').forEach(x=>x.remove()); const d=V.duration||0; if(!d) return;
   notes.forEach(n=>{ const m=document.createElement('div'); m.className='mk'+(n.status==='done'?' done':''); m.style.right=(100*n.t/d)+'%'; m.title=n.text||''; b.appendChild(m); }); }
-V.addEventListener('loadedmetadata',marks);
+V.addEventListener('loadedmetadata',()=>{ marks(); size(); });
+// ✏️ الرسم على الفريم: سحب الماوس يرسم (ويوقف الفيديو لو شغّال)، ضغطة بلا سحب = وقّف/شغّل. الإحداثيات نسبة من صورة الفيديو نفسها (0..1)
+const INK=document.getElementById('ink'), IX=INK.getContext('2d'); let ink=[], ghost=[], drag=null;
+function size(){ const d=devicePixelRatio||1; INK.width=INK.clientWidth*d; INK.height=INK.clientHeight*d; draw(); }
+function box(){ const W=INK.width,H=INK.height,vw=V.videoWidth||9,vh=V.videoHeight||16,k=Math.min(W/vw,H/vh); return {x:(W-vw*k)/2,y:(H-vh*k)/2,w:vw*k,h:vh*k}; }
+function strokes(c,S,b,lw,a){ c.globalAlpha=a; c.lineCap=c.lineJoin='round';
+  for(const [col,w] of [['rgba(0,0,0,.55)',lw*1.8],['#FF3B30',lw]]){ c.strokeStyle=col; c.lineWidth=w;
+    S.forEach(s=>{ c.beginPath(); s.forEach((p,i)=>{ const x=b.x+p[0]*b.w, y=b.y+p[1]*b.h; i?c.lineTo(x,y):c.moveTo(x,y); }); if(s.length===1) c.lineTo(b.x+s[0][0]*b.w+.1,b.y+s[0][1]*b.h); c.stroke(); }); }
+  c.globalAlpha=1; }
+function draw(){ IX.clearRect(0,0,INK.width,INK.height); const b=box(), lw=Math.max(4,b.w*.012); strokes(IX,ghost,b,lw,.6); strokes(IX,ink,b,lw,1); }
+function pt(e){ const r=INK.getBoundingClientRect(), d=devicePixelRatio||1, b=box();
+  return [Math.min(1,Math.max(0,((e.clientX-r.left)*d-b.x)/b.w)), Math.min(1,Math.max(0,((e.clientY-r.top)*d-b.y)/b.h))]; }
+INK.addEventListener('pointerdown',e=>{ try{ INK.setPointerCapture(e.pointerId); }catch(_){} drag={x:e.clientX,y:e.clientY,s:null}; });
+INK.addEventListener('pointermove',e=>{ if(!drag) return;
+  if(!drag.s){ if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5) return; pauseBack(); ghost=[]; drag.s=[pt({clientX:drag.x,clientY:drag.y})]; ink.push(drag.s); }
+  drag.s.push(pt(e)); draw(); });
+INK.addEventListener('pointerup',()=>{ const d=drag; drag=null; if(d&&!d.s){ V.paused?V.play():pauseBack(); } });
+V.addEventListener('play',()=>{ ink=[]; ghost=[]; draw(); });
+window.addEventListener('resize',size);
+function shot(id,S){ try{ const c=document.createElement('canvas'); c.width=V.videoWidth; c.height=V.videoHeight; const x=c.getContext('2d');
+  x.drawImage(V,0,0,c.width,c.height); strokes(x,S,{x:0,y:0,w:c.width,h:c.height},c.width*.012,1);
+  c.toBlob(b=>b&&fetch('/shot?id='+id,{method:'POST',body:b}),'image/jpeg',.85); }catch(e){} }
 const BACK=0.25;   // لما يوقف يرجع ربع ثانية — اللحظة اللي شافها تكون طافت
 function pauseBack(){ if(V.paused) return; V.pause(); V.currentTime=Math.max(0,V.currentTime-BACK); }
 V.addEventListener('click',()=>V.paused?V.play():pauseBack());
@@ -193,13 +215,16 @@ async function stop(resume, cancel){ if(!recording) return; recording=false; REC
   if(mr&&mr.state!=='inactive'){ const m=mr; m.onstop=()=>{ if(cancel) return; const b=new Blob(chunks,{type:m.mimeType||'audio/webm'});
     if(b.size>2000) fetch('/audio?id='+id,{method:'POST',body:b}); }; m.stop(); }
   if(cancel) return;
-  if(!text&&!(chunks.length)){ return; }
-  notes.push({id,t,text,status:'open',created:new Date().toISOString()}); await save(); render();
+  const mk=ink.map(s=>s.map(p=>[+p[0].toFixed(4),+p[1].toFixed(4)]));
+  if(!text&&!(chunks.length)&&!mk.length){ return; }
+  const nn={id,t,text,status:'open',created:new Date().toISOString()}; if(mk.length) nn.marks=mk;
+  notes.push(nn); if(mk.length) shot(id,mk); await save(); render();
   if(resume) V.play(); }
 REC.onclick=()=>recording?stop(false):start();
 document.addEventListener('keydown',e=>{ const tg=e.target; if(tg.isContentEditable||/INPUT|TEXTAREA/.test(tg.tagName)) return;
   if(e.code==='Enter'||e.code==='NumpadEnter'){ e.preventDefault(); if(recording) stop(true); else start(); return; }   // زر الملاحظة السريعة: يوقف ويفتح المايك، وضغطة ثانية تحفظ وتكمّل
   if(e.code==='Space'){ e.preventDefault(); if(recording) stop(true); else V.paused?V.play():pauseBack(); }
+  else if((e.code==='Backspace'||e.code==='Delete')&&ink.length){ e.preventDefault(); ink.pop(); draw(); }
   else if(e.key==='Escape'&&recording){ stop(false,true); }
   else if(e.code==='ArrowRight'){ V.currentTime=Math.min(V.duration||0,V.currentTime+1); }
   else if(e.code==='ArrowLeft'){ V.currentTime=Math.max(0,V.currentTime-1); } });
@@ -260,11 +285,13 @@ load();
         print(f"🎙️ {len(N)} {'ملاحظة' if len(N) == 1 or len(N) > 10 else ('ملاحظتين' if len(N) == 2 else 'ملاحظات')} على {obj.get('video')} ({p}):")
         for n in N:
             fr = ""
-            if "--frames" in sys.argv and os.path.exists(video):
+            sh = os.path.join(os.path.dirname(p), n["shot"]) if n.get("shot") else ""
+            if sh and os.path.exists(sh): fr = sh   # رسم على الفريم = هذا اللي يقصده بالضبط
+            elif "--frames" in sys.argv and os.path.exists(video):
                 fr = os.path.join(fd, f"n{n['id']}_{n['t']:.1f}.jpg")
                 subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{(min(n['t'], DUR - 0.15) if DUR else n['t']):.2f}", "-i", video, "-frames:v", "1", "-vf", "scale=540:-2:out_range=full,format=yuvj420p", "-strict", "unofficial", "-q:v", "4", fr])
             au = (" 🔊 " + os.path.join(os.path.dirname(p), n["audio"])) if n.get("audio") and not n.get("text") else ""
-            print(f"  {'✅' if n.get('status') == 'done' else '•'} #{n['id']}  {fmt(n['t'])}  {n.get('text') or '(صوت بلا نص — فرّغه بـ18_long_transcribe أو whisper)'}{au}" + (f"\n      فريم: {fr}" if fr else ""))
+            print(f"  {'✅' if n.get('status') == 'done' else '•'} #{n['id']}  {fmt(n['t'])}  {n.get('text') or '(صوت بلا نص — فرّغه بـ18_long_transcribe أو whisper)'}{au}" + (f"\n      {'✏️ رسم' if fr == sh else 'فريم'}: {fr}" if fr else ""))
         sys.exit(0)
 
     if len(sys.argv) < 3 or not os.path.exists(sys.argv[2]): print("❌ الاستخدام: 41_review.py voice <فيديو.mp4>"); sys.exit(1)
@@ -330,6 +357,16 @@ load();
                     for n in o["notes"]:
                         if str(n["id"]) == nid: n["audio"] = f"review-audio/n{nid}.webm"
                     save_notes(NP, o)
+                return self._send(200, {"ok": True})
+            if u.path == "/shot":   # الفريم مع رسمته — من الصفحة نفسها (نفس الفريم اللي شافه بالضبط)
+                nid = re.sub(r"[^0-9A-Za-z_-]", "", (q.get("id") or ["x"])[0]); fd = os.path.join(os.path.dirname(NP), "review-frames"); os.makedirs(fd, exist_ok=True)
+                open(os.path.join(fd, f"n{nid}_mark.jpg"), "wb").write(body)
+                with LOCK:
+                    o = load_notes(NP, VIDEO)
+                    for n in o["notes"]:
+                        if str(n["id"]) == nid: n["shot"] = f"review-frames/n{nid}_mark.jpg"
+                    save_notes(NP, o)
+                print(f"✏️ #{nid} رسم على الفريم — review-frames/n{nid}_mark.jpg", flush=True)
                 return self._send(200, {"ok": True})
             if u.path == "/finish":   # زر «خلصت»: يعلّم الملف ويطبع الملاحظات ويطفي — الجلسة (اللي شغّلته بالخلفية) توصلها إشعار
                 with LOCK:
