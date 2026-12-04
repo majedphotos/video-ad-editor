@@ -114,6 +114,9 @@ kbd{background:#2B2A27;border-radius:6px;padding:1px 8px;font-family:inherit;col
 #empty{color:var(--mut);text-align:center;margin-top:40px;line-height:1.9}
 #err{display:none;background:#3A1C1C;border-radius:12px;padding:10px 14px;color:#FFB4B4;font-size:15px}
 #saved{color:var(--ok);font-size:14px;min-height:18px}
+#fin{border:0;border-radius:30px;background:var(--ok);color:#fff;font-weight:800;font-size:17px;font-family:inherit;padding:11px 22px;cursor:pointer}
+#fin:disabled{opacity:.6;cursor:default}
+#sent{display:none;position:fixed;inset:0;background:rgba(10,10,9,.86);color:var(--ink);font-size:30px;font-weight:800;align-items:center;justify-content:center;text-align:center;line-height:1.8;z-index:9}
 </style></head><body>
 <div id="left">
   <div id="stage"><video id="v" preload="auto" playsinline></video>
@@ -123,10 +126,11 @@ kbd{background:#2B2A27;border-radius:6px;padding:1px 8px;font-family:inherit;col
   <div id="hint"><kbd>مسافة</kbd> وقّف وشغّل · الزر الأحمر يسجّل عند الثانية الحالية<br><kbd>مسافة</kbd> وأنت تسجّل = احفظ وكمّل · <kbd>Esc</kbd> الغِ · <kbd>→</kbd><kbd>←</kbd> ثانية</div>
 </div>
 <div id="right">
-  <h1>ملاحظاتك</h1><div class="sub">__NAME__ · تنحفظ أول بأول بملف جنب الفيديو — اضغط الوقت يروح له، واضغط النص تعدّله</div>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h1>ملاحظاتك</h1><button id="fin">✅ خلصت — أرسل الملاحظات</button></div><div class="sub">__NAME__ · تنحفظ أول بأول بملف جنب الفيديو — اضغط الوقت يروح له، واضغط النص تعدّله</div>
   <div id="err"></div><div id="saved"></div>
   <ul id="list"></ul>
 </div>
+<div id="sent"><div>✅ وصلت ملاحظاتك<br><span style="font-size:20px;color:var(--mut);font-weight:600">كلود بيشتغل عليها — تقدر تسكّر الصفحة</span></div></div>
 <script>
 const V=document.getElementById('v'), L=document.getElementById('list'), REC=document.getElementById('rec');
 V.src='/video';
@@ -154,7 +158,9 @@ function render(){
 function marks(){ const b=document.getElementById('bar'); b.querySelectorAll('.mk').forEach(x=>x.remove()); const d=V.duration||0; if(!d) return;
   notes.forEach(n=>{ const m=document.createElement('div'); m.className='mk'+(n.status==='done'?' done':''); m.style.right=(100*n.t/d)+'%'; m.title=n.text||''; b.appendChild(m); }); }
 V.addEventListener('loadedmetadata',marks);
-V.addEventListener('click',()=>V.paused?V.play():V.pause());
+const BACK=0.25;   // لما يوقف يرجع ربع ثانية — اللحظة اللي شافها تكون طافت
+function pauseBack(){ if(V.paused) return; V.pause(); V.currentTime=Math.max(0,V.currentTime-BACK); }
+V.addEventListener('click',()=>V.paused?V.play():pauseBack());
 document.getElementById('bar').onclick=e=>{ const r=e.currentTarget.getBoundingClientRect(); if(V.duration) V.currentTime=V.duration*(r.right-e.clientX)/r.width; };
 (function tick(){ document.getElementById('tm').textContent=fmt(V.currentTime)+' / '+fmt(V.duration||0);
   document.getElementById('pl').style.width=(V.duration?100*V.currentTime/V.duration:0)+'%';
@@ -171,7 +177,7 @@ function startSR(){ const C=window.SpeechRecognition||window.webkitSpeechRecogni
     else if(e.error==='network') err('التعرّف يحتاج نت — صوتك ينحفظ ويتفرّغ بالجلسة'); };
   sr.onend=()=>{ if(recording){ try{ sr.start(); }catch(e){} } };
   try{ sr.start(); }catch(e){} }
-async function start(){ if(recording) return; V.pause(); recT=V.currentTime; fin=''; inter=''; err('');
+async function start(){ if(recording) return; pauseBack(); recT=V.currentTime; fin=''; inter=''; err('');
   curId=notes.reduce((m,n)=>Math.max(m,+n.id||0),0)+1;
   try{ if(!stream) stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}); }
   catch(e){ err('ما قدرت أفتح المايك — اسمح له من القفل جنب العنوان'); return; }
@@ -192,10 +198,13 @@ async function stop(resume, cancel){ if(!recording) return; recording=false; REC
   if(resume) V.play(); }
 REC.onclick=()=>recording?stop(false):start();
 document.addEventListener('keydown',e=>{ const tg=e.target; if(tg.isContentEditable||/INPUT|TEXTAREA/.test(tg.tagName)) return;
-  if(e.code==='Space'){ e.preventDefault(); if(recording) stop(true); else V.paused?V.play():V.pause(); }
+  if(e.code==='Space'){ e.preventDefault(); if(recording) stop(true); else V.paused?V.play():pauseBack(); }
   else if(e.key==='Escape'&&recording){ stop(false,true); }
   else if(e.code==='ArrowRight'){ V.currentTime=Math.min(V.duration||0,V.currentTime+1); }
   else if(e.code==='ArrowLeft'){ V.currentTime=Math.max(0,V.currentTime-1); } });
+document.getElementById('fin').onclick=async()=>{ if(recording) await stop(false); const b=document.getElementById('fin'); b.disabled=true;
+  try{ await save(); await fetch('/finish',{method:'POST'}); document.getElementById('sent').style.display='flex'; V.pause(); }
+  catch(e){ b.disabled=false; err('⚠️ ما وصلت — الخادم مسكّر؟'); } };
 window.addEventListener('pagehide',()=>navigator.sendBeacon('/bye'));
 load();
 </script></body></html>
@@ -242,13 +251,17 @@ load();
         if "--json" in sys.argv: print(json.dumps(N, ensure_ascii=False, indent=1)); sys.exit(0)
         if not N: print(f"ما فيه ملاحظات بعد — {p}"); sys.exit(0)
         fd = os.path.join(os.path.dirname(p), "review-frames")
-        if "--frames" in sys.argv and os.path.exists(video): os.makedirs(fd, exist_ok=True)
+        DUR = 0
+        if "--frames" in sys.argv and os.path.exists(video):
+            os.makedirs(fd, exist_ok=True)
+            try: DUR = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", video], capture_output=True, text=True).stdout.strip())
+            except Exception: DUR = 0
         print(f"🎙️ {len(N)} {'ملاحظة' if len(N) == 1 or len(N) > 10 else ('ملاحظتين' if len(N) == 2 else 'ملاحظات')} على {obj.get('video')} ({p}):")
         for n in N:
             fr = ""
             if "--frames" in sys.argv and os.path.exists(video):
                 fr = os.path.join(fd, f"n{n['id']}_{n['t']:.1f}.jpg")
-                subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{n['t']:.2f}", "-i", video, "-frames:v", "1", "-vf", "scale=540:-2", "-q:v", "4", fr])
+                subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{(min(n['t'], DUR - 0.15) if DUR else n['t']):.2f}", "-i", video, "-frames:v", "1", "-vf", "scale=540:-2:out_range=full,format=yuvj420p", "-strict", "unofficial", "-q:v", "4", fr])
             au = (" 🔊 " + os.path.join(os.path.dirname(p), n["audio"])) if n.get("audio") and not n.get("text") else ""
             print(f"  {'✅' if n.get('status') == 'done' else '•'} #{n['id']}  {fmt(n['t'])}  {n.get('text') or '(صوت بلا نص — فرّغه بـ18_long_transcribe أو whisper)'}{au}" + (f"\n      فريم: {fr}" if fr else ""))
         sys.exit(0)
@@ -316,6 +329,12 @@ load();
                     for n in o["notes"]:
                         if str(n["id"]) == nid: n["audio"] = f"review-audio/n{nid}.webm"
                     save_notes(NP, o)
+                return self._send(200, {"ok": True})
+            if u.path == "/finish":   # زر «خلصت»: يعلّم الملف ويطبع الملاحظات ويطفي — الجلسة (اللي شغّلته بالخلفية) توصلها إشعار
+                with LOCK:
+                    o = load_notes(NP, VIDEO); o["finished"] = datetime.datetime.now().isoformat(timespec="seconds"); save_notes(NP, o)
+                print(f"✅ خلص المراجعة — {len(o['notes'])} ملاحظة بـ{NP}\n   اقراها: python3 41_review.py notes '{VIDEO}' --frames", flush=True)
+                threading.Timer(1.0, lambda: os._exit(0)).start()
                 return self._send(200, {"ok": True})
             if u.path == "/bye":
                 threading.Timer(4.0, lambda: (time.time() - LAST[0] > 3.5) and os._exit(0)).start()   # تحديث الصفحة ما يسكّر الخادم
