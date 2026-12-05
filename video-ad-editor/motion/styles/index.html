@@ -150,15 +150,15 @@ function frame(now) {
 }
 /* ── الحفظ والنسخ ── */
 async function post(path, body) { const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(await r.text()); }
-document.getElementById('save').onclick = async () => { try { await post('/api/styles_save', { default: def, off: [...off] }); document.getElementById('done').style.display = 'grid'; } catch (e) { alert('ما انحفظ: ' + e.message); } };
+document.getElementById('save').onclick = async () => { try { await post('/api/styles_save', { default: def, off: [...off] }); if (location.pathname.startsWith('/styles/')) document.getElementById('doneP').textContent = 'ارجع لصفحة التعارف وكمّل. تقدر تسكّر هالصفحة.'; document.getElementById('done').style.display = 'grid'; } catch (e) { alert('ما انحفظ: ' + e.message); } };
 document.getElementById('go').onclick = async () => { const u = document.getElementById('url').value.trim();
   if (!/^https?:\/\/\S+$/.test(u)) { alert('حط رابط فيديو يبدأ بـ https'); return; }
-  try { await post('/api/steal', { url: u, default: def, off: [...off] }); document.getElementById('doneH').textContent = 'وصل الرابط 🕵️'; document.getElementById('doneP').textContent = 'ارجع للمحادثة، كلود بدأ ينسخ الستايل وبيوريك المعاينة قبل لا يحفظه.'; document.getElementById('done').style.display = 'grid'; }
+  try { await post('/api/steal', { url: u, default: def, off: [...off] }); document.getElementById('doneH').textContent = 'وصل الرابط 🕵️'; document.getElementById('doneP').textContent = location.pathname.startsWith('/styles/') ? 'انحفظ الرابط — أول ما تخلص صفحة التعارف كلود ينسخه ويوريك المعاينة. ارجع لصفحة التعارف وكمّل.' : 'ارجع للمحادثة، كلود بدأ ينسخ الستايل وبيوريك المعاينة قبل لا يحفظه.'; document.getElementById('done').style.display = 'grid'; }
   catch (e) { alert('ما وصل: ' + e.message); } };
 /* ── البداية ── */
 (async () => {
   let st = {}; try { const r = await fetch('/api/styles_state'); if (!r.ok) throw 0; st = await r.json(); } catch (e) {}
-  RO = !!st.readOnly || !st.colors; if (RO) document.body.classList.add('ro');
+  RO = !!st.readOnly || !st.styles; if (RO) document.body.classList.add('ro');
   if (st.colors && /^#[0-9a-f]{6}$/i.test(st.colors.acc || '')) { brand = st.colors; document.documentElement.style.setProperty('--acc', st.colors.acc); }
   def = (st.styles && st.styles.default) || 'auto'; (st.styles && st.styles.off || []).forEach(x => off.add(x));
   // الخطوط من مجلد المحرّك نفسه
