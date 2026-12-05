@@ -29,7 +29,9 @@ fi
 SKROOT="$(cd "$(dirname "$0")/.." && pwd)"; LOCALV="$(cat "$SKROOT/VERSION" 2>/dev/null || echo 0)"
 # v4: لو السكل منصّب كـplugin (majed-video) التحديث يكون من مدير الإضافات — مو بالاستبدال اليدوي
 case "$SKROOT" in */.claude/plugins/*) PLUGIN=1 ;; *) PLUGIN=0 ;; esac
-PLUG_UPD="claude plugin marketplace update majed-video && claude plugin update majed-video@majed-video"
+# 6.12: اسم المتجر من مسار التنصيب (…/plugins/cache/<المتجر>/majed-video/…) — كان مكتوب majed-video ثابت والمتجر صار majed-plugins
+MKT="$(printf '%s' "$SKROOT" | sed -n 's#.*/plugins/cache/\([^/]*\)/.*#\1#p')"; [ -z "$MKT" ] && MKT=majed-plugins
+PLUG_UPD="claude plugin marketplace update $MKT && claude plugin update majed-video@$MKT"
 if [ "$1" = "--update" ] && [ "$PLUGIN" = 1 ]; then
   echo "ℹ️ السكل منصّب كـplugin — شغّل: $PLUG_UPD  (ثم افتح جلسة جديدة)"; exit 0
 fi
@@ -41,6 +43,13 @@ if [ "$1" = "--update" ]; then
       && echo "✅ انحدّث السكل إلى v$(cat "$SKROOT/VERSION" 2>/dev/null) — كمّل شغلك عادي" || echo "⚠️ ما قدرت أستبدل الملفات"
   else echo "⚠️ ما قدرت أنزّل التحديث — جرّب لاحقاً"; fi
   rm -rf "$TMP"; exit 0
+fi
+# 🧠 6.12 (طلب ماجد 5 ديسمبر): تذكير الموديل قبل أي شغل — Step -1 بـreferences/start.md
+echo "🧠 Step -1: موديلك أقل من Opus 5.5 أو الجهد أقل من high؟ نبّه المستخدم بسطرين قبل ما تبدأ (بلا إيقاف)."
+# 👋 أول مرة بس: ما فيه ملف تعارف ← صفحة التعارف تنفتح بكروم قبل الخطوة 1
+VAEH="${VAE_HOME:-$HOME/.video-ad-editor}"
+if [ ! -s "$VAEH/profile.json" ] && [ -z "$CLOUD" ]; then
+  echo "👋 أول مرة: ما فيه ملف تعارف — لازم قبل الخطوة 1 شغّل بالخلفية: python3 scripts/00_onboard.py --work <work>  (تنفتح بكروم؛ مرة وحدة بس)"
 fi
 LATEST="$(curl -sL -m 5 https://api.github.com/repos/majedphotos/video-ad-editor/releases/latest 2>/dev/null | sed -n 's/.*"tag_name": *"v\([0-9.]*\)".*/\1/p' | head -1)"
 if [ -n "$LATEST" ] && [ "$LATEST" != "$LOCALV" ] && [ "$(printf '%s\n%s' "$LOCALV" "$LATEST" | sort -V | tail -1)" = "$LATEST" ]; then

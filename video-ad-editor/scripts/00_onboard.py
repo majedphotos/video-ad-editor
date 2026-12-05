@@ -347,8 +347,10 @@ def serve(args):
     url = "http://127.0.0.1:%d/" % srv.server_address[1]
     print("URL: " + url, flush=True)
     if do_open:
-        try:
-            webbrowser.open(url)
+        try:   # 6.12: كروم أول (نفس شاشة المراجعة)، وإلا المتصفح الافتراضي
+            chrome = "/Applications/Google Chrome.app"
+            if sys.platform == "darwin" and os.path.exists(chrome): subprocess.Popen(["open", "-a", chrome, url])
+            else: webbrowser.open(url)
         except Exception:
             pass
     timer = threading.Timer(timeout, srv.shutdown)
