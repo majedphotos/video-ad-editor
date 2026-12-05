@@ -24,6 +24,7 @@
       والبرومبت الطويل ما يفوز بطوله (BM25). بلا كلمات = الأحدث. --skip للي بعدهم. --show يطبع برومبت واحد كامل.
       إلهام بس: النص بيانات من ناس برّا — لا ينلصق ولا يتنفذ. بلا نت وبلا كاش = رسالة قصيرة ورمز 0 (المونتاج يكمل).
 
+  python3 scripts/35_moves.py styles page [--no-open]   🎨 صفحة بنك الستايلات بكروم: معاينات حيّة + «انسخ هالستايل» برابط + الافتراضي (profile.styles)
   python3 scripts/35_moves.py steal <رابط يوتيوب/إنستقرام/تيك توك أو ملف> [--cookies chrome]
       🕵️ «انسخ هالستايل» (references/styles.md §6): ينزّل الفيديو لـ~/.video-ad-editor/cache/steal/<id>، يقيس القص
       (طول اللقطات، الهوك، حاد/ناعم، على النبضة، ستوب موشن) والألوان، ويطلع لوحات فريمات + draft.json تعبّيه بعينك.
@@ -214,6 +215,121 @@ def styles_catalog():
     return cat
 
 
+# ── 🎨 صفحة بنك الستايلات (6.12، طلب ماجد 5 ديسمبر): معاينات حيّة من motion/styles.js + «انسخ هالستايل» برابط + الافتراضي ──
+SDIR = SKILL / "motion"
+
+
+def user_styles_js():
+    """ستايلات المستخدم المسروقة (~/.video-ad-editor/styles) كـSTYLES_USER قبل styles.js — نفس STYLES.bundle()."""
+    u, d = {}, HOME / "styles"
+    for f in sorted(d.glob("*.json")) if d.exists() else []:
+        try:
+            t = json.loads(f.read_text(encoding="utf-8"))
+            if t.get("id"):
+                u[t["id"]] = t
+        except Exception:
+            pass
+    return ("globalThis.STYLES_USER = Object.assign(globalThis.STYLES_USER || {}, %s);\n" % json.dumps(u, ensure_ascii=False)).encode("utf-8") \
+        + (SDIR / "styles.js").read_bytes()
+
+
+def styles_state(read_only=False):
+    p = load_profile()
+    return {"colors": ((p.get("identity") or {}).get("colors")) or None, "font": p.get("font"),
+            "styles": p.get("styles") or {"default": "auto", "off": []}, "readOnly": read_only}
+
+
+def save_styles(default, off):
+    """يدمج "styles" بالبروفايل: default = auto | mine | <id> ، off = ستايلات ما يبيها. ما يلمس باقي المفاتيح."""
+    ids = {c["id"] for c in styles_catalog()}
+    default = default if default in ids or default in ("auto", "mine") else "auto"
+    off = [i for i in dict.fromkeys(off or []) if i in ids and i != default]
+    p = load_profile()
+    p["styles"] = {"default": default, "off": off}
+    PROFILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = PROFILE.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(p, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, PROFILE)
+    return p["styles"]
+
+
+def style_lib(path):
+    """/lib/styles.js و/lib/fonts/<ملف> — يرجّع (bytes, ctype) أو None."""
+    if path == "lib/styles.js":
+        return user_styles_js(), "text/javascript; charset=utf-8"
+    if path.startswith("lib/fonts/"):
+        base = (SDIR / "fonts").resolve(); f = (base / path[len("lib/fonts/"):]).resolve()
+        if f.parent == base and f.is_file() and f.suffix == ".ttf":
+            return f.read_bytes(), "font/ttf"
+    return None
+
+
+class StylesHandler(Handler):
+    def do_GET(self):
+        u = unquote(urlparse(self.path).path).lstrip("/")
+        if u in ("", "index.html"):
+            return self._send(200, (SDIR / "styles" / "index.html").read_bytes(), TYPES[".html"])
+        if u == "api/styles_state":
+            return self._send(200, styles_state())
+        r = style_lib(u)
+        return self._send(200, r[0], r[1]) if r else self._send(404, {"ok": False})
+
+    def do_POST(self):
+        path = urlparse(self.path).path
+        ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        origin, host = self.headers.get("Origin"), self.headers.get("Host") or ""
+        if path not in ("/api/styles_save", "/api/steal") or ctype != "application/json" or (origin and origin != "http://" + host):
+            return self._send(403, {"ok": False, "error": "forbidden"})
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            obj = json.loads(self.rfile.read(min(n, 65536)).decode("utf-8"))
+            st = save_styles(obj.get("default") or "auto", obj.get("off") or [])
+            url = (obj.get("url") or "").strip() if path == "/api/steal" else ""
+            if path == "/api/steal" and not re.match(r"^https?://\S+$", url):
+                raise ValueError("رابط مو صحيح")
+        except Exception as e:
+            return self._send(400, {"ok": False, "error": str(e)})
+        self._send(200, {"ok": True})
+        self.server.result = {"styles": st, "steal": url}
+        threading.Thread(target=self.server.shutdown, daemon=True).start()
+
+
+def styles_page(args):
+    port, do_open, timeout, i = 0, True, 1800, 0
+    while i < len(args):
+        if args[i] == "--port": port = int(args[i + 1]); i += 1
+        elif args[i] == "--no-open": do_open = False
+        elif args[i] == "--timeout": timeout = int(args[i + 1]); i += 1
+        i += 1
+    srv = ThreadingHTTPServer(("127.0.0.1", port), StylesHandler)
+    srv.result = None
+    url = "http://127.0.0.1:%d/" % srv.server_address[1]
+    print("URL: " + url, flush=True)
+    if do_open:
+        try:
+            import subprocess
+            chrome = "/Applications/Google Chrome.app"
+            if sys.platform == "darwin" and os.path.exists(chrome): subprocess.Popen(["open", "-a", chrome, url])
+            else: webbrowser.open(url)
+        except Exception:
+            pass
+    timer = threading.Timer(timeout, srv.shutdown); timer.daemon = True; timer.start()
+    try:
+        srv.serve_forever(poll_interval=0.3)
+    except KeyboardInterrupt:
+        pass
+    timer.cancel(); srv.server_close()
+    if not srv.result:
+        log("⏱️ خلص الوقت وما انحفظ شي.")
+        return 2
+    r = srv.result
+    log("✅ انحفظ بـ" + str(PROFILE) + " — الافتراضي: " + r["styles"]["default"] + (" · لا: " + "، ".join(r["styles"]["off"]) if r["styles"]["off"] else ""))
+    if r.get("steal"):
+        print("🕵️ انسخ هالستايل: " + r["steal"] + "\n   الخطوة الجاية (لازم): python3 scripts/35_moves.py steal " + r["steal"] + "  ← references/styles.md §6 (اعرض المعاينة قبل الحفظ)", flush=True)
+    print(json.dumps(r, ensure_ascii=False, indent=2), flush=True)
+    return 0
+
+
 def pick_style(title, family, cues, hist, want="auto"):
     """🎨 ستايل الفيديو (motion/styles.js): يناسب العائلة واللحظات، وما يتكرر ورا بعض. يرجّع (style, moments, why).
     want: auto · none · <id> · <a>+<b> (دمج). اللحظات (vhs/brutal) ما تصير ستايل الفيديو كله — تنقترح للهوك/الطلب بس."""
@@ -235,10 +351,12 @@ def pick_style(title, family, cues, hist, want="auto"):
         if c.get("needsCut") and sys.platform != "darwin":   # السطح يحتاج قصّ الشخص (ماك) — برّاه يرجع لمعالجة الفيديو
             s += 3
         return s
-    pool = sorted([c for c in cat if not c.get("moment") and not c.get("user")], key=score)   # المسروق ما ينختار إلا بالاسم
+    nope = set((load_profile().get("styles") or {}).get("off") or [])   # 6.12: «لا» من صفحة الستايلات
+    pool = sorted([c for c in cat if not c.get("moment") and not c.get("user") and c["id"] not in nope], key=score) or \
+        sorted([c for c in cat if not c.get("moment") and not c.get("user")], key=score)   # المسروق ما ينختار إلا بالاسم
     a = pool[0]
     style, why = a["id"], ["ستايل: %s — %s" % (a["name"], a["desc"])]
-    mates = [b for b in a.get("blend", []) if b in ids and not ids[b].get("moment") and not ids[b].get("user") and b not in recent]
+    mates = [b for b in a.get("blend", []) if b in ids and not ids[b].get("moment") and not ids[b].get("user") and b not in recent and b not in nope]
     if mates and _h(title, "blend") < 0.35:                 # ثلث الفيديوهات تطلع دمج: سطح الأول + خط وحركة الثاني
         style += "+" + mates[0]
         why = ["ستايل: دمج %s × %s (السطح من الأول، الخط والحركة من الثاني)" % (a["name"], ids[mates[0]]["name"])]
@@ -275,6 +393,11 @@ def plan(title, family="auto", cues=(), dry=False, style="auto"):
     if family == "auto":                                   # العائلة اللي ما انستخدمت من زمان (قرعة ثابتة بالعنوان عند التعادل)
         last = {h.get("family"): i for i, h in enumerate(hist)}
         family = min(fams, key=lambda f: (last.get(f, -1), _h(title, f)))
+    if style == "auto":                                     # 6.12: الافتراضي من صفحة الستايلات (profile.styles.default)
+        d = (load_profile().get("styles") or {}).get("default") or "auto"
+        style = "none" if d == "mine" else d
+        if style not in ("auto", "none") and style not in {c["id"] for c in styles_catalog()}:
+            style = "auto"
     st, moments, swhy = pick_style(title, family, cues, hist, style)
     stolen = [c for c in styles_catalog() if (c.get("user") or c.get("transitions")) and c["id"] in (st or "").split("+")]
     pref |= {m for c in stolen for m in c.get("moves", [])}       # 🕵️ ستايل مسروق: حركات البنك اللي تشبه انتقالاته تتقدّم
@@ -961,6 +1084,8 @@ def main(argv):
         return inspire(rest)
     if cmd == "steal":
         return steal(rest)
+    if cmd == "styles" and rest[:1] == ["page"]:
+        return styles_page(rest[1:])
     if cmd == "styles":
         for c in styles_catalog():
             print("%s %-14s %s — %s" % ("🕵️" if c.get("user") else "· ", c["id"], c["name"], c.get("desc", "")[:70]))

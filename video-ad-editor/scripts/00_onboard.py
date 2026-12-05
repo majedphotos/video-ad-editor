@@ -253,6 +253,17 @@ class Handler(BaseHTTPRequestHandler):
             if ct and (base == f.parent or base in f.parents) and f.is_file():
                 return self._send(200, f.read_bytes(), ct)
             return self._send(404, {"ok": False})
+        if u.path.startswith("/styles/"):           # 🎨 بنك الستايلات للفرجة (6.12) — قراءة بس، الاختيار من 35_moves.py styles page
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("mv35", str(SKILL / "scripts" / "35_moves.py")); mv = importlib.util.module_from_spec(spec); spec.loader.exec_module(mv)
+            rest = u.path[len("/styles/"):]
+            if rest in ("", "index.html"):
+                return self._send(200, (SKILL / "motion" / "styles" / "index.html").read_bytes(), "text/html; charset=utf-8")
+            r = mv.style_lib(rest)
+            return self._send(200, r[0], r[1]) if r else self._send(404, {"ok": False})
+        if u.path == "/api/styles_state":
+            p = load_profile() or {}
+            return self._send(200, {"colors": ((p.get("identity") or {}).get("colors")) or None, "font": p.get("font"), "styles": p.get("styles") or {"default": "auto", "off": []}, "readOnly": True})
         if u.path == "/api/state":                 # لصفحة بنك الحركات (نفس شكل 35_moves.py)
             p = load_profile() or {}
             return self._send(200, {"moves": p.get("moves") or {"on": [], "off": []}, "colors": ((p.get("identity") or {}).get("colors")) or {}})

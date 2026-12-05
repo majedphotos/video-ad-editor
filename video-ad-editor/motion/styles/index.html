@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>بنك الستايلات</title>
+<!-- يُفتح عبر: python3 scripts/35_moves.py styles page — الاختيار ينحفظ بـprofile.json تحت "styles" ({default, off}).
+     المعاينات حيّة بالمتصفح من motion/styles.js نفسه (بلا ملفات فيديو) — نفس الرسم اللي يطلع بالفيديو، بألوان مثال وشخص رمادي مكان الشخص المقصوص. -->
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;700&family=Lalezar&family=Inter:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F4F2EE;--ink:#1B1A17;--mut:#7A766E;--card:#fff;--acc:#D97757;--yes:#2E9E6A;--no:#C8473B;--line:rgba(27,26,23,.08)}
+@media (prefers-color-scheme:dark){:root{--bg:#151412;--ink:#F2EFE9;--mut:#A39E95;--card:#22201D;--line:rgba(255,255,255,.08)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;padding:24px 16px 120px}
+header,.g,h2,.steal{max-width:1200px;margin-inline:auto}
+h1{font-family:Lalezar,sans-serif;font-weight:400;font-size:42px;margin:0;color:var(--acc)}
+header p{color:var(--mut);margin:6px 0 0;font-size:16px;line-height:1.7}
+h2{font-family:Lalezar,sans-serif;font-weight:400;font-size:28px;margin-top:34px;margin-bottom:12px}
+h2 small{font-family:'IBM Plex Sans Arabic';font-size:14px;color:var(--mut)}
+.steal{margin-top:20px;background:var(--card);border-radius:20px;padding:16px;box-shadow:0 8px 26px rgba(0,0,0,.07);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.steal b{font-family:Lalezar,sans-serif;font-weight:400;font-size:24px}
+.steal input{flex:1;min-width:220px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:12px 14px;font:15px 'IBM Plex Sans Arabic',sans-serif;direction:ltr;text-align:left}
+.steal button{background:var(--ink);color:var(--bg);border:0;font:700 16px 'IBM Plex Sans Arabic',sans-serif;border-radius:12px;padding:12px 20px;cursor:pointer}
+.steal small{width:100%;color:var(--mut);font-size:13px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}
+.c{background:var(--card);border-radius:20px;padding:10px 10px 12px;box-shadow:0 8px 26px rgba(0,0,0,.07);border:3px solid transparent;transition:border-color .15s}
+.c.def{border-color:var(--acc)} .c.off{border-color:var(--no)} .c.off .v{opacity:.45}
+.v{position:relative;aspect-ratio:9/16;border-radius:14px;overflow:hidden;background:#ddd}
+canvas{width:100%;height:100%;display:block}
+.n{position:absolute;top:10px;right:10px;background:var(--acc);color:#fff;font:900 19px Inter,sans-serif;min-width:40px;height:40px;border-radius:20px;display:grid;place-items:center;padding:0 10px}
+.badge{position:absolute;top:10px;left:10px;font-weight:700;font-size:14px;border-radius:12px;padding:4px 10px;color:#fff;display:none}
+.def .badge{display:block;background:var(--acc)} .off .badge{display:block;background:var(--no)}
+.tagm{position:absolute;bottom:10px;right:10px;background:rgba(0,0,0,.6);color:#fff;font-weight:700;font-size:12px;border-radius:10px;padding:3px 9px}
+h3{font-family:Lalezar,sans-serif;font-weight:400;font-size:24px;margin:10px 4px 0}
+h3 small{font-family:'IBM Plex Sans Arabic';font-size:13px;color:var(--mut)}
+.c p{margin:4px;font-size:14.5px;line-height:1.6}
+.c p.s{font-size:12px;color:var(--mut)}
+.btns{display:flex;gap:8px;margin:10px 4px 0}
+.btns button{flex:1;border:1px solid var(--line);background:transparent;color:var(--ink);font:700 14px 'IBM Plex Sans Arabic',sans-serif;border-radius:12px;padding:9px 0;cursor:pointer}
+.def .mk{background:var(--acc);color:#fff;border-color:var(--acc)} .off .no{background:var(--no);color:#fff;border-color:var(--no)}
+.auto{max-width:1200px;margin:14px auto 0;display:flex;gap:10px;align-items:center;font-size:15px;color:var(--mut)}
+.auto button{border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 14px 'IBM Plex Sans Arabic',sans-serif;border-radius:12px;padding:8px 14px;cursor:pointer}
+.auto button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.bar{position:fixed;inset:auto 0 0 0;background:var(--card);border-top:1px solid var(--line);padding:12px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between;box-shadow:0 -6px 24px rgba(0,0,0,.08)}
+.bar .sum{font-size:15px;line-height:1.5;min-width:0}
+.bar button{flex:none;background:var(--acc);color:#fff;border:0;font:700 17px 'IBM Plex Sans Arabic',sans-serif;border-radius:14px;padding:12px 26px;cursor:pointer}
+.ro .bar,.ro .btns,.ro .rw,.ro .steal button,.ro .auto button{display:none} .ro{padding-bottom:40px}
+.done{position:fixed;inset:0;background:var(--bg);display:none;place-items:center;text-align:center;padding:20px;z-index:9}
+.done h1{font-size:48px}
+</style>
+</head>
+<body>
+<header>
+  <h1>بنك الستايلات</h1>
+  <p>الحركة تقرر <b>شلون يتحرك</b> الشي، والستايل يقرر <b>شلون يبين</b>: الخلفية والملمس والخط والكرت والملصق. هذي المعاينات ترتسم الحين بنفس المحرّك اللي يرسم فيديوك.<br>
+  الشخص الرمادي مكانك أنت مقصوص. والستايلات اللي ما لها لون ثابت تاخذ لون هويتك.</p>
+  <p class="rw">ما يحتاج تختار شي. اختر <b>الافتراضي</b> اللي تبيه يمشي عليه كل فيديو، أو خله «كلود يختار كل مرة». والستايل اللي ما تبيه أبد اضغط عليه «لا».</p>
+</header>
+
+<div class="steal">
+  <b>🕵️ انسخ هالستايل</b>
+  <input id="url" type="url" placeholder="https://www.instagram.com/reel/…  أو يوتيوب أو تيك توك">
+  <button id="go">انسخه</button>
+  <small>حط رابط أي فيديو عاجبك شكله. كلود ينزّله ويقيس قصّه وألوانه وكروته، ويحفظه ستايل باسمك يطلع هني تحت «ستايلاتك». المحتوى ما ينسخ، بس الشكل.</small>
+</div>
+
+<div class="auto rw" id="autoRow">الافتراضي: <button id="autoBtn">كلود يختار كل مرة</button> <span id="defName"></span></div>
+
+<h2 id="mineH">ستايلي <small>من ألوانك وخطك بصفحة التعارف</small></h2>
+<div class="g" id="mine"></div>
+<h2 id="userH" style="display:none">ستايلاتك المنسوخة <small>من روابط عطيتها كلود</small></h2>
+<div class="g" id="user"></div>
+<h2>بنك الستايلات <small>للفيديو كله</small></h2>
+<div class="g" id="main"></div>
+<h2>لحظات <small>للهوك أو الطلب بس، 1 إلى 3 ثواني</small></h2>
+<div class="g" id="moments"></div>
+
+<div class="bar"><div class="sum" id="sum"></div><button id="save">احفظ</button></div>
+<div class="done" id="done"><div><h1 id="doneH">انحفظ ✓</h1><p id="doneP">ارجع للمحادثة، اختيارك صار عند كلود.</p></div></div>
+
+<script src="lib/styles.js"></script>
+<script>
+const ST = window.STYLES, esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+let def = 'auto', off = new Set(), brand = null, mineTok = null, RO = false;
+const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+
+/* ── المشهد: فيديو مثال (غرفة) + شخص رمادي + ملصق + كرت + توقيع الستايل ── */
+function fakeVideo(Y) { const g = Y.createLinearGradient(0, 0, 0, 1920); g.addColorStop(0, '#8C6F55'); g.addColorStop(0.55, '#5B4636'); g.addColorStop(1, '#2E241C');
+  Y.fillStyle = g; Y.fillRect(0, 0, 1080, 1920); Y.fillStyle = 'rgba(255,235,200,.22)'; Y.fillRect(120, 260, 300, 420); Y.fillStyle = 'rgba(0,0,0,.18)'; Y.fillRect(700, 900, 300, 600); }
+function person(Y) { Y.save(); Y.fillStyle = '#9A9893'; Y.beginPath(); Y.ellipse(540, 1080, 150, 185, 0, 0, Math.PI * 2); Y.fill();
+  Y.beginPath(); Y.moveTo(170, 1920); Y.bezierCurveTo(190, 1420, 330, 1300, 540, 1300); Y.bezierCurveTo(750, 1300, 890, 1420, 910, 1920); Y.closePath(); Y.fill();
+  Y.fillStyle = 'rgba(0,0,0,.08)'; Y.beginPath(); Y.ellipse(560, 1100, 120, 160, 0, 0, Math.PI * 2); Y.fill(); Y.restore(); }
+const SIG = {
+  explainer: (S, X, t) => S.sig.string(X, t, { a: { x: 240, y: 380 }, b: { x: 860, y: 520 }, k: cl((t - 0.8) / 0.8) }),
+  paperCut: (S, X, t) => S.sig.tape(X, t, { x: 230, y: 560 }),
+  archive: (S, X, t) => S.sig.typewriter(X, t, { words: [['ملف', 0.6], ['سري', 1.0], ['جداً', 1.4]], x: 960, y: 300, size: 70 }),
+  doodle: (S, X, t) => S.sig.arrow(X, t, { from: { x: 820, y: 330 }, to: { x: 640, y: 520 }, k: cl((t - 0.7) / 0.6) }),
+  terminal: (S, X, t) => S.sig.code(X, t, { code: '$ claude --skill video', x: 150, y: 1660, size: 40, k: cl((t - 0.5) / 1.2) }),
+  blueprint: (S, X, t) => S.sig.dimension(X, t, { x1: 200, x2: 880, y: 300, label: '42 cm', k: cl((t - 0.5) / 0.8) }),
+  studio3D: (S, X, t) => S.sig.tag(X, t, { x: 540, y: 300, text: 'مجاني', k: cl((t - 0.9) / 0.4) }),
+  stickerToon: (S, X, t) => S.sig.bubble(X, t, { x: 700, y: 300, w: 420, h: 170, tail: { x: 600, y: 860 }, k: cl((t - 0.6) / 0.5) }),
+  devCard: (S, X, t) => S.sig.breadcrumb(X, t, { x: 150, y: 300, text: 'skills/video', k: cl((t - 0.5) / 1) }),
+  hairline: (S, X, t) => S.sig.hlDot(X, t, { x: 540, y: 330 }),
+};
+function scene(S, X, t, id) {
+  const tok = S.tok, word = tok.name, k = S.ease(cl((t - 0.2) / 0.7)), kc = S.ease(cl((t - 1.0) / 0.6));
+  const step = f => { try { f(); } catch (e) {} };
+  let dx = 0, dy = 0; if (id === 'brutal') { const s = S.sig.shake(X, t, { s: 0.9, amp: 22 }) || {}; dx = s.dx || 0; dy = s.dy || 0; }
+  X.save(); X.translate(dx, dy);
+  if (id === 'newsprint') { const sp = S.sig.spin(X, t, { s: 0.1, dur: 0.9 }); X.translate(540, 960); X.rotate(sp.rot); X.scale(sp.scale, sp.scale); X.translate(-540, -960); }
+  step(() => S.background(X, t, { video: fakeVideo, person }));
+  step(() => S.label(X, word, 540, 640, { k, size: 150 }));
+  const mine = id === 'mine';
+  if (kc > 0) step(() => { S.card(X, 150, 1500, 780, 230, mine ? { k: kc, t, fill: S.P.acc } : { k: kc, t }); S.text(X, 'المعلومة هني', 540, 1640, { role: 'body', size: 62, weight: 700, color: mine ? S.P.bg : S.P.ink }); });
+  if (SIG[id]) step(() => SIG[id](S, X, t));
+  X.restore();
+  step(() => S.post(X, t));
+}
+/* ── الكروت ── */
+const cards = [];
+function card(c, i, box, opts = {}) {
+  const el = document.createElement('article'); el.className = 'c'; el.dataset.id = c.id;
+  el.innerHTML = `<div class="v"><canvas width="360" height="640"></canvas>${i ? `<b class="n">${i}</b>` : ''}<span class="badge"></span>${c.needsCut && !c.mine ? '<span class="tagm">يحتاج قصّ</span>' : ''}</div>
+    <h3>${esc(c.name)}</h3><p>${esc(c.desc)}</p>${opts.note ? `<p class="s">${esc(opts.note)}</p>` : ''}
+    <div class="btns"><button class="mk">خله الافتراضي</button>${opts.noOff ? '' : '<button class="no">لا ✗</button>'}</div>`;
+  el.querySelector('.mk').onclick = () => { def = def === c.id ? 'auto' : c.id; off.delete(c.id); paint(); };
+  const no = el.querySelector('.no'); if (no) no.onclick = () => { off.has(c.id) ? off.delete(c.id) : off.add(c.id); if (def === c.id) def = 'auto'; paint(); };
+  document.getElementById(box).appendChild(el);
+  let S = null; try { S = ST.make(opts.tok || c.id, { brand }); } catch (e) { console.warn(c.id, e); }
+  cards.push({ el, cv: el.querySelector('canvas'), S, id: opts.tok ? 'mine' : c.id, vis: false, fps: (opts.tok || ST.tokens[c.id] || {}).fps });
+}
+function paint() {
+  document.querySelectorAll('.c').forEach(el => { const id = el.dataset.id, d = def === id, o = off.has(id);
+    el.classList.toggle('def', d); el.classList.toggle('off', o); el.querySelector('.badge').textContent = d ? 'الافتراضي' : o ? 'لا' : ''; });
+  document.getElementById('autoBtn').classList.toggle('on', def === 'auto');
+  const nm = id => id === 'mine' ? 'ستايلي' : ((ST.tokens[id] || {}).name || id);
+  document.getElementById('defName').textContent = def === 'auto' ? '' : '← ' + nm(def);
+  const offs = [...off].map(nm);
+  document.getElementById('sum').innerHTML = 'الافتراضي: <b>' + (def === 'auto' ? 'كلود يختار كل مرة' : esc(nm(def))) + '</b>' + (offs.length ? ' · لا: <b>' + esc(offs.join('، ')) + '</b>' : '');
+}
+document.getElementById('autoBtn').onclick = () => { def = 'auto'; paint(); };
+/* ── الرسم: الظاهر بس، لووب 4 ث ── */
+const io = new IntersectionObserver(es => es.forEach(e => { const c = cards.find(x => x.el === e.target); if (c) c.vis = e.isIntersecting; }), { rootMargin: '200px' });
+let t0 = performance.now();
+function frame(now) {
+  for (const c of cards) { if (!c.vis || !c.S) continue; let t = ((now - t0) / 1000) % 4; if (c.fps) t = Math.floor(t * c.fps) / c.fps;
+    const X = c.cv.getContext('2d'); X.setTransform(360 / 1080, 0, 0, 640 / 1920, 0, 0); X.clearRect(0, 0, 1080, 1920);
+    try { scene(c.S, X, t, c.id); } catch (e) {} }
+  requestAnimationFrame(frame);
+}
+/* ── الحفظ والنسخ ── */
+async function post(path, body) { const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(await r.text()); }
+document.getElementById('save').onclick = async () => { try { await post('/api/styles_save', { default: def, off: [...off] }); document.getElementById('done').style.display = 'grid'; } catch (e) { alert('ما انحفظ: ' + e.message); } };
+document.getElementById('go').onclick = async () => { const u = document.getElementById('url').value.trim();
+  if (!/^https?:\/\/\S+$/.test(u)) { alert('حط رابط فيديو يبدأ بـ https'); return; }
+  try { await post('/api/steal', { url: u, default: def, off: [...off] }); document.getElementById('doneH').textContent = 'وصل الرابط 🕵️'; document.getElementById('doneP').textContent = 'ارجع للمحادثة، كلود بدأ ينسخ الستايل وبيوريك المعاينة قبل لا يحفظه.'; document.getElementById('done').style.display = 'grid'; }
+  catch (e) { alert('ما وصل: ' + e.message); } };
+/* ── البداية ── */
+(async () => {
+  let st = {}; try { const r = await fetch('/api/styles_state'); if (!r.ok) throw 0; st = await r.json(); } catch (e) {}
+  RO = !!st.readOnly || !st.colors; if (RO) document.body.classList.add('ro');
+  if (st.colors && /^#[0-9a-f]{6}$/i.test(st.colors.acc || '')) { brand = st.colors; document.documentElement.style.setProperty('--acc', st.colors.acc); }
+  def = (st.styles && st.styles.default) || 'auto'; (st.styles && st.styles.off || []).forEach(x => off.add(x));
+  // الخطوط من مجلد المحرّك نفسه
+  const fl = []; Object.entries(ST.FONT_FILES).forEach(([fam, files]) => files.forEach(([f, w]) => { try { const ff = new FontFace(fam, `url(lib/fonts/${f})`, { weight: w }); document.fonts.add(ff); fl.push(ff.load().catch(() => {})); } catch (e) {} }));
+  await Promise.all(fl);
+  // ستايلي: ألوان التعارف (bg/ink/acc/mut + clay) وخطه — سطح سادة، كرت ناعم، ملصق نظيف
+  if (brand) {
+    const F = { cairo: 'Cairo', tajawal: 'Tajawal', changa: 'Cairo', readex: 'Readex Pro', kufi: 'Noto Kufi Arabic', lalezar: 'Lalezar', plex: 'IBM Plex Sans Arabic', almarai: 'Tajawal' };
+    const fam = F[String(st.font || '').toLowerCase()] || 'IBM Plex Sans Arabic';
+    mineTok = { id: 'mine', name: 'ستايلي', desc: 'ألوانك وخطك بس، بلا ملمس ولا سطح من البنك — نظيف وواضح', families: [], personality: 'clean',
+      palette: { bg: brand.bg || '#111', ink: brand.ink || '#fff', acc: brand.acc, mut: brand.mut || '#999', hi: brand.clay || brand.acc, paper: brand.ink || '#fff' },
+      fonts: { display: fam, body: 'IBM Plex Sans Arabic', num: 'Inter' }, post: { grain: 0, vignette: 0.1 }, surface: 'solid', card: 'soft', label: 'clean', person: 'plain', needsCut: true, mine: true, cues: ['كل شي'] };
+    card(mineTok, 0, 'mine', { tok: mineTok, noOff: true, note: 'ألوانك: ' + [brand.bg, brand.acc, brand.ink].filter(Boolean).join(' · ') });
+  } else { document.getElementById('mineH').style.display = 'none'; }
+  const L = ST.list(); let n = 0;
+  L.filter(c => c.user).forEach(c => { document.getElementById('userH').style.display = ''; card(c, 0, 'user', { note: 'منسوخ من رابط' }); });
+  L.filter(c => !c.user && !c.moment).forEach(c => card(c, ++n, 'main'));
+  L.filter(c => !c.user && c.moment).forEach(c => card(c, ++n, 'moments'));
+  cards.forEach(c => io.observe(c.el)); paint(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
