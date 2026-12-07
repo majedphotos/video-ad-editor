@@ -42,9 +42,18 @@ Z=([1.00,1.00,1.04,1.00,1.00,1.06,1.00,1.03] if CALM
    else [1.00,1.08,1.00,1.06,1.00,1.12,1.04,1.14,1.00,1.08,1.00,1.05,1.10,1.00]); ANCH=0.30
 MINHOLD=4.0 if CALM else 0.0
 print("الإيقاع:", "هادي (زوم أخف · لا تغيير قبل 4 ثوانٍ)" if CALM else "عادي")
-p=subprocess.run(["ffprobe","-v","error","-select_streams","v:0","-show_entries",
-   "stream=width,height","-of","csv=p=0:s=x",SRC],capture_output=True,text=True).stdout.strip()
-SW,SH=[int(x) for x in p.split("x")[:2]]
+# 🆕 6.12.1 (ديمو التسجيل الخام، 7 ديسمبر): الآيفون يحفظ الطولي 1920×1080 وعلامة تدوير (-90) بالملف.
+#    ffmpeg يدوّر الفريمات وقت الفك تلقائياً، بس المقاس كان ينقرا بلا تدوير — فالطولي ينحسب بالعرض
+#    ويروح لقصّ المقابلات. الحين نقرا علامة التدوير ونبدّل العرض بالطول لو 90 أو 270.
+_pj=json.loads(subprocess.run(["ffprobe","-v","error","-select_streams","v:0","-show_entries",
+   "stream=width,height:stream_side_data=rotation:stream_tags=rotate","-of","json",SRC],
+   capture_output=True,text=True).stdout or "{}").get("streams",[{}])[0]
+SW,SH=int(_pj["width"]),int(_pj["height"])
+_rot=next((d["rotation"] for d in _pj.get("side_data_list",[]) if d.get("rotation") is not None),
+          _pj.get("tags",{}).get("rotate",0))
+if int(float(_rot or 0))%180:
+    SW,SH=SH,SW
+    print(f"↻ الفيديو مسجّل طولي بعلامة تدوير ({int(float(_rot))}°) — أشتغل عليه {SW}×{SH}")
 fc=[];v=[];a=[]
 zi=0; held=0.0; ZS=[]
 for i,(s,e) in enumerate(k):
