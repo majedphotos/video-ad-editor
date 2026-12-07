@@ -361,7 +361,7 @@ def main():
                 if os.path.exists(f): os.remove(f)
             msg += f" · بمرحلتين {vb}k ({os.path.getsize(out) / 1048576:.1f} ميقا)"
         msg += f" · والكفر صار أول فريم ← {os.path.basename(out)}"
-        # 6.12 (طلب ماجد 5 ديسمبر): شاشة المراجعة تنفتح له بعد كل مسودة — مو اختيارية
+        # 6.12: شاشة المراجعة تنفتح له بعد كل مسودة — مو اختيارية
         msg += f"\n🎙️ الخطوة الجاية (لازم): شغّل بالخلفية: python3 scripts/41_review.py voice {out}  — تنفتح بكروم يكتب/يقول ملاحظاته"
     print(msg + (f" · تيك توك: الثانية {t:.2f}" if t >= 0 and not photo else ""))
 
