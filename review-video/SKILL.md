@@ -9,6 +9,8 @@ description: يمنتج ريل مراجعة منتج 9:16 — تعليق صوت�
 
 اقرأ أول: `references/start.md` ثم `references/pro-editor.md` ثم `references/review-video.md`.
 
+⚡ **إعلان لعميل (6.13):** اقرأ بعدها `references/ad-rhythm.md` — المستوى المطلوب من أول مسودة: صوت بلا سكتات (`voice.keep` ينقص السكتة لـ0.10 — أو `10_script_edit.py <work> tighten --vo=…` يطلّعها لك)، لحظة «واو» تطير من لقطته، وانتقالات بشكل البراند.
+
 ## الخطوات
 
 1. **البداية:** نفّذ `references/start.md`، وخذ الموافقة بجملة وحدة لو فيه ناقص.

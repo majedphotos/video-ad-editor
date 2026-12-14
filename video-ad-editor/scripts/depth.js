@@ -11,6 +11,8 @@
 
    الاستخدام (بملف مشاهدك):
      DEPTH.shot({s:8.5, e:20.9, cam:[[8.5,1.00,0,0],[12.9,1.07,-14,0],[20.9,1.12,10,-6]]})   [ثانية, زوم, x, y]
+     DEPTH.shot({s, e, cam, personFrom: 17.9, personTo: 19.15})   6.13: القصّ بس وقت الكلام/الأرقام ورا (بعدها فيديوك العادي) — flat تلقائي
+     DEPTH.shot({s, e, cam, flat: true})                          6.13: بلا بارالاكس (الغرفة معك بنفس الزوم) — للزوم الكبير
      DEPTH.word({t:10.23, e:11.4, text:'رقم واحد', at:'back', x:540, y:430, size:170})
      DEPTH.word({t:12.24, e:12.85, text:'كم واط؟', at:'back', x:540, y:400, size:180, glow:'#5AA2D2'})
      DEPTH.room({s:12.2, e:12.9, tint:'auto', amt:0.6})          'auto' = لون غرفتك (depth.json من 44_matte.py) أو acc الثيم
@@ -138,8 +140,11 @@
   function shotAt(t) { for (const s of SHOTS) if (t >= s.s && t < s.e) return s; return null; }
   function depthVideo(t) {
     const sh = shotAt(t); if (!sh) return;
-    const Lr = T(sh, t, DF.room), Lb = T(sh, t, DF.back), Lp = T(sh, t, DF.person), Lf = T(sh, t, DF.front);
-    const hasP = sh.person !== false && G.MV && MV.person && MV.person.ok();
+    // 6.13 flat: الغرفة والكلام ورا وأنت بنفس الزوم (بلا بارالاكس) — القصّ ينطبق على نفسه بالضبط، فيطفى ويرجع بلا قفزة
+    const flat = sh.flat || sh.personTo != null || sh.personFrom != null;
+    const Lp = T(sh, t, DF.person), Lr = flat ? Lp : T(sh, t, DF.room), Lb = flat ? Lp : T(sh, t, DF.back), Lf = T(sh, t, DF.front);
+    // ⛔ ماجد (ريل بنتا 14 ديسمبر): القصّ بس وقت العنصر اللي وراك — personTo = لحظة ما يروح، بعدها الفيديو العادي (أثر حول الإذن)
+    const hasP = sh.person !== false && (sh.personTo == null || t < sh.personTo) && (sh.personFrom == null || t >= sh.personFrom) && G.MV && MV.person && MV.person.ok();
     X.save(); X.fillStyle = '#000'; X.fillRect(0, 0, W, H); apply(X, hasP ? Lr : Lp); MV.video(X); X.restore();   // بلا قصّ: الغرفة وأنت طبقة وحدة
     roomTint(X, t);
     const lights = lightsAt(sh, t); lightRoom(X, lights);

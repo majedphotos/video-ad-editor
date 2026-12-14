@@ -134,6 +134,32 @@ def air(dur=0.5):                 # هواء: نَفَس ناعم (عنصر يط
     w=pick("air")
     if w is not None and dur<=0.6: return w
     return whoosh(max(0.2,float(dur)),True)
+# ═══ 🆕 6.13 المكتبة الكبيرة على الجهاز (MV_SFX_LIB=<مجلد فيه index.json>) — "fx":[[ثانية,"lib:whoosh",مدة بعد الذروة,قوة,"جزء من اسم الملف"]]
+# ⛔ ماجد (ريل بنتا 14 ديسمبر): «أول واحد كان مضبوط بس بعدين استخدمته وايد» — كل صوت من المكتبة مرة وحدة بالريل (لين تخلص الفئة)
+# الذروة على الثانية بالضبط. بلا MV_SFX_LIB: الفئة تنزل لأقرب نوع بالبنك (whoosh→swish · hit/punch/boom→impact · tap/click→tick).
+LIBFB={"whoosh":"swish","swish":"swish","hit":"impact","punch":"impact","boom":"impact","thud":"impact","pop":"pop","tap":"tick","click":"tick","slap":"hit"}
+_LIBX=None; _USED={}
+def libpick(cat,name=None,dur=None):
+    global _LIBX
+    root=os.environ.get("MV_SFX_LIB","")
+    if _LIBX is None:
+        try: _LIBX=json.load(open(os.path.join(root,"index.json")))
+        except Exception: _LIBX={}; print("ℹ️ MV_SFX_LIB مو محدد (أو ما فيه index.json) — lib: تنزل لبنك البلقن")
+    v=_LIBX.get(cat) or []
+    if not v:
+        fb=LIBFB.get(cat.split("-")[0]); return (pick(fb),0.0) if fb else (None,0.0)
+    u=_USED.setdefault(cat,{})
+    if name: c=[i for i,e in enumerate(v) if name in e["file"]] or list(range(len(v)))
+    else: m=min(u.get(i,0) for i in range(len(v))); c=[i for i in range(len(v)) if u.get(i,0)==m]
+    i=c[rng.randint(len(c))]; u[i]=u.get(i,0)+1
+    w=wave.open(os.path.join(root,v[i]["file"])); y=np.frombuffer(w.readframes(w.getnframes()),np.int16).reshape(-1,w.getnchannels()).mean(1).astype(np.float64)/32768.0
+    fr=w.getframerate(); w.close()
+    if fr!=SR: y=np.interp(np.arange(0,len(y)-1,fr/SR),np.arange(len(y)),y)
+    anc=float(np.argmax(np.abs(y)))/SR
+    if dur and len(y)>int((anc+float(dur))*SR):
+        m=int((anc+float(dur))*SR); f=min(m,int(0.25*SR)); y=y[:m].copy(); y[-f:]*=np.linspace(1,0,f)
+    print(f"   🔊 lib:{cat} ← {v[i]['file']}")
+    return y/(np.max(np.abs(y))+1e-9)*0.8, anc
 GAIN={"tick":0.050,"hit":0.070,"impact":0.090,"air":0.040,"swish":0.050,"whip":0.060,"pen":0.030,
       "paper":0.040,"pop":0.050,"ding":0.040,"clink":0.040}
 PRE={"swish":0.035,"whip":0.10,"air":0.06}     # السحبة ذروتها بعد بدايتها — نقدّمها شوي عشان الذروة تجي مع الحركة
@@ -145,6 +171,11 @@ if os.path.exists(_cp) and _s.get("cues",True) is not False:
 fxb=np.zeros(n); _cnt={}
 for it in FXL:
     t0,k=float(it[0]),str(it[1]); d=it[2] if len(it)>2 else None; g=it[3] if len(it)>3 and it[3] is not None else GAIN.get(k,0.05)
+    if k.startswith("lib:"):
+        sig,anc=libpick(k[4:],it[4] if len(it)>4 else None,d)
+        if sig is None: print("⚠️ فئة ما أعرفها:",k); continue
+        g=it[3] if len(it)>3 and it[3] is not None else 0.30
+        i=max(0,int((t0-anc)*SR)); j=min(n,i+len(sig)); fxb[i:j]+=sig[:j-i]*g; _cnt[k]=_cnt.get(k,0)+1; continue
     if k=="pen": sig=pen(d or 0.4)
     elif k=="whip": sig=whip()
     elif k=="air": sig=air(d or 0.5)

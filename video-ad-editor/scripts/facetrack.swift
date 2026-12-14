@@ -13,10 +13,12 @@ let files = (try FileManager.default.contentsOfDirectory(atPath: inDir))
     .filter { $0.hasSuffix(".jpg") }.sorted()
 var rows: [[String: Any]] = []
 let req = VNDetectFaceLandmarksRequest()
+let hum = VNDetectHumanRectanglesRequest()   // 6.13: الشخص بجسمه (من جنب، ظهره، راسه منزّل) — الوجه وحده ما يكفي لفحص التوليد
+hum.upperBodyOnly = false
 for f in files {
     guard let img = CIImage(contentsOf: URL(fileURLWithPath: inDir + "/" + f)) else { continue }
     let h = VNImageRequestHandler(ciImage: img, options: [:])
-    do { try h.perform([req]) } catch { continue }
+    do { try h.perform([req, hum]) } catch { continue }
     var row: [String: Any] = ["f": f]
     if let faces = req.results as? [VNFaceObservation], !faces.isEmpty {
         let fo = faces.max { $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height }!
@@ -29,6 +31,7 @@ for f in files {
         }
         row["n"] = faces.count
     }
+    if let ps = hum.results, !ps.isEmpty { row["people"] = ps.count }
     rows.append(row)
 }
 let data = try JSONSerialization.data(withJSONObject: rows, options: [])

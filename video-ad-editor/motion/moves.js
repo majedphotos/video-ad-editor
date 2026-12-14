@@ -3161,5 +3161,148 @@
     return W;
   };
 
+  /* ══ ق) الإعلان السريع (6.13 — ريل بنتا كاش باك 14 ديسمبر «واو واو واو» + نقلة خلايا العسل من ثري بيز) ══ */
+
+  /* 110 لصقة الهوك — أول فريم مكبّر يرجع بسرعة، زحف بطيء، وبنش على الوجه مع كلمة يتبعها سكوت («خلني… أقولك شلون»).
+     o: {s=0, from=1.30, rest=1.08, settle=.45, creep=.05, creepTo=2.6 (ثواني من s), punch (وقت الكلمة), punchTo=1.30, punchD=.18,
+         focus=[600,880] (وسط اللقطة), punchFocus=[focus+30, focus-140] (وجهه), draw} — بريل الكلام بطبقة 'video' و draw: Y => MV.video(Y) */
+  FX.hookCrash = (ctx, t, o) => {
+    const { X, E } = ctx, s = pick(o, 's', 0), from = pick(o, 'from', 1.30), rest = pick(o, 'rest', 1.08), st = pick(o, 'settle', 0.45), f0 = o.focus || [600, 880];
+    let z = from - (from - rest) * E.cubicOut(pr(t, s, s + st)) + pick(o, 'creep', 0.05) * pr(t, s + st, s + pick(o, 'creepTo', 2.6)), f = f0;
+    if (o.punch != null) {
+      const q = E.cubicOut(pr(t, o.punch, o.punch + pick(o, 'punchD', 0.18)));
+      if (q > 0) { z *= 1 + (pick(o, 'punchTo', 1.30) - 1) * q; const pf = o.punchFocus || [f0[0] + 30, f0[1] - 140]; f = [lerp(f0[0], pf[0], q), lerp(f0[1], pf[1], q)]; }
+      if (ctx.cue) ctx.cue('air', o.punch - 0.02, { id: 'hc@' + o.punch, d: 0.25, g: 0.03 });
+    }
+    X.save(); zoomAt(X, f, z); o.draw(X); X.restore();
+  };
+
+  /* 111 الرقم من الأشياء — الشاشة كلها أغراض مصفوفة من فوق (كنب، جرار، علب…) والفراغ بينها أرضية فاتحة تكتب الرقم.
+     الأرقام مرسومة بخط نحيف طويل (مو خط عريض) عشان الأغراض تدخل داخل الأصفار وبين الأرقام — بالخط العريض الرقم يطلع بقعة.
+     أحلى استخدام: آخر فريم للقطة مولّدة تطير من لقطته لفوق (17_gen_scenes.py — «من أول فريم لآخر فريم»).
+     o: {text='2,000,000' (0-9 , . + %), sprites:[src|Image] (الغرض من فوق، طوله أفقي، خلفية شفافة), colors (بديل الصور: مستطيلات),
+         L=48, D=20 (مقاس الغرض), cy=930, w=990 (عرض الرقم), dh=300 (طوله), sw=26 (سماكة الخط), floor='#D2CDC3', lit='#F6F3EC',
+         s, e (بينهم زوم خفيف لـzoom=1.02), inD=0 (ظهور), seed=11} → true لو رسم (الصور لسا تتحمّل = false) */
+  const NEGC = new Map(), NEGI = new Map();
+  const negImg = (ctx, src) => { if (typeof src !== 'string') return src && src.complete && src.naturalWidth ? src : null;
+    if (ctx.image) return ctx.image(src);
+    let im = NEGI.get(src); if (!im) { im = new Image(); im.src = src; NEGI.set(src, im); } return im.complete && im.naturalWidth ? im : null; };
+  const negEll = (Y, cx, cy, rx, ry, a0, a1) => { Y.moveTo(cx + rx * Math.cos(a0), cy + ry * Math.sin(a0)); Y.ellipse(cx, cy, rx, ry, 0, a0, a1); };
+  function negGlyph(Y, ch, x, top, DW, DH, SW, CW) {
+    const w = DW - SW, h = DH - SW, x0 = x + SW / 2, y0 = top + SW / 2, r = w / 2, cx = x0 + w / 2, PI = Math.PI;
+    switch (ch) {
+      case '0': Y.moveTo(x0 + r, y0); Y.roundRect(x0, y0, w, h, r); break;
+      case '1': Y.moveTo(x0 + w * 0.12, y0 + h * 0.14); Y.lineTo(x0 + w * 0.62, y0); Y.lineTo(x0 + w * 0.62, y0 + h); break;
+      case '2': Y.moveTo(x0, y0 + r); Y.arc(cx, y0 + r, r, PI, 0.18 * PI, false); Y.lineTo(x0, y0 + h); Y.lineTo(x0 + w + 4, y0 + h); break;
+      case '3': negEll(Y, cx, y0 + h * 0.25, r, h * 0.25, PI * 1.08, PI * 2.5); Y.ellipse(cx, y0 + h * 0.75, r, h * 0.25, 0, PI * 1.5, PI * 2.92); break;
+      case '4': Y.moveTo(x0 + w * 0.78, y0 + h); Y.lineTo(x0 + w * 0.78, y0); Y.lineTo(x0, y0 + h * 0.68); Y.lineTo(x0 + w + 4, y0 + h * 0.68); break;
+      case '5': Y.moveTo(x0 + w, y0); Y.lineTo(x0 + w * 0.06, y0); Y.lineTo(x0, y0 + h * 0.46); Y.ellipse(cx, y0 + h * 0.69, r, h * 0.31, 0, PI * 1.22, PI * 2.86); break;
+      case '6': Y.moveTo(x0 + w * 0.88, y0 + h * 0.04); Y.quadraticCurveTo(x0 + w * 0.02, y0 + h * 0.22, x0, y0 + h * 0.70); Y.ellipse(cx, y0 + h * 0.71, r, h * 0.29, 0, PI, PI * 3); break;
+      case '7': Y.moveTo(x0, y0); Y.lineTo(x0 + w, y0); Y.lineTo(x0 + w * 0.28, y0 + h); break;
+      case '8': negEll(Y, cx, y0 + h * 0.235, r * 0.88, h * 0.235, PI / 2, PI * 2.5); negEll(Y, cx, y0 + h * 0.73, r, h * 0.27, PI * 1.5, PI * 3.5); break;
+      case '9': negEll(Y, cx, y0 + h * 0.29, r, h * 0.29, 0, PI * 2); Y.quadraticCurveTo(x0 + w, y0 + h * 0.78, x0 + w * 0.12, y0 + h * 0.96); break;
+      case ',': Y.moveTo(x + CW / 2 + 4, top + DH - SW / 2 - 6); Y.lineTo(x + CW / 2 - 4, top + DH + 34); break;
+      case '.': Y.moveTo(x + CW / 2, top + DH - SW / 2); Y.lineTo(x + CW / 2 + 0.5, top + DH - SW / 2); break;
+      case '+': Y.moveTo(cx, y0 + h * 0.3); Y.lineTo(cx, y0 + h * 0.7); Y.moveTo(x0, y0 + h * 0.5); Y.lineTo(x0 + w, y0 + h * 0.5); break;
+      case '%': case '٪': negEll(Y, x0 + w * 0.2, y0 + h * 0.16, w * 0.16, h * 0.1, 0, PI * 2); negEll(Y, x0 + w * 0.8, y0 + h * 0.84, w * 0.16, h * 0.1, 0, PI * 2);
+        Y.moveTo(x0 + w, y0 + h * 0.04); Y.lineTo(x0, y0 + h * 0.96); break;
+    }
+  }
+  function negBuild(ctx, o) {
+    const W = 1080, H = 1920, txt = String(pick(o, 'text', '2,000,000')).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)), L = pick(o, 'L', 48), D = pick(o, 'D', 20);
+    const cy = pick(o, 'cy', 930), TW = pick(o, 'w', 990), DH = pick(o, 'dh', 300), SW = pick(o, 'sw', 26), CW = SW + 2, dil = 10;
+    const gl = [...txt].filter(c => /[0-9,.+%٪]/.test(c)), small = c => c === ',' || c === '.', nd = gl.filter(c => !small(c)).length, ns = gl.length - nd;
+    const Gmin = D + 4 + dil + 4; let DW = Math.min(DH * 0.32, (TW - ns * CW - (gl.length - 1) * Gmin) / Math.max(1, nd));
+    const G = gl.length > 1 ? Math.min(DW * 0.5, (TW - nd * DW - ns * CW) / (gl.length - 1)) : 0, top = cy - DH / 2, RW = nd * DW + ns * CW + G * Math.max(0, gl.length - 1);   // رقم قصير: ما تتباعد خاناته
+    const path = Y => { let x = 540 - RW / 2; gl.forEach(c => { negGlyph(Y, c, x, top, DW, DH, SW, CW); x += (small(c) ? CW : DW) + G; }); };
+    const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return [c, c.getContext('2d')]; };
+    const stroke = (Y, lw) => { Y.strokeStyle = '#fff'; Y.lineCap = 'round'; Y.lineJoin = 'round'; Y.lineWidth = lw; Y.beginPath(); path(Y); Y.stroke(); };
+    const [dc, dy] = mk(); stroke(dy, SW + dil);
+    const A = dy.getImageData(0, 0, W, H).data, M = new Uint8Array(W * H), O = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) M[i] = A[i * 4 + 3] > 20 ? 1 : 0;
+    const hit = (x0, y0, w, h, R) => { for (let y = Math.max(0, y0 | 0); y < Math.min(H, y0 + h); y += 3) for (let x = Math.max(0, x0 | 0); x < Math.min(W, x0 + w); x += 3) if (R[(y | 0) * W + (x | 0)]) return true; return false; };
+    const mark = (x0, y0, w, h) => { for (let y = Math.max(0, y0 | 0); y < Math.min(H, y0 + h); y++) for (let x = Math.max(0, x0 | 0); x < Math.min(W, x0 + w); x++) O[y * W + x] = 1; };
+    let seed = pick(o, 'seed', 11); const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const nSp = (o.sprites || o.colors || [0]).length, pickC = () => Math.floor(rnd() * nSp) % nSp, out = [];
+    let y = -D, r = 0;   // 1) صفوف ظهر لظهر وممر بين كل زوج
+    while (y < H + D) { const off = rnd() * (L + 6);
+      for (let x = -L + off; x < W + L; x += L + 6) { const cx = x + L / 2, yy = y + D / 2;
+        if (hit(cx - L / 2 - 2, yy - D / 2 - 2, L + 4, D + 4, M)) continue;
+        out.push({ x: cx + (rnd() - 0.5) * 2, y: yy, a: (r % 2 ? 0 : Math.PI) + (rnd() - 0.5) * 0.04, c: pickC() }); mark(cx - L / 2, yy - D / 2, L, D); }
+      y += D + 3 + (r % 2 ? 14 : 0); r++; }
+    const band = (vert) => { for (let yy = cy - DH / 2 - 60; yy < cy + DH / 2 + 60; yy += 3) for (let xx = 0; xx < W; xx += 3) {   // 2) واقف داخل الأصفار وبين الأرقام 3) أفقي فوق وتحت الرقم
+      const w = vert ? D : L, h = vert ? L : D;
+      if (hit(xx - w / 2 - 1, yy - h / 2 - 1, w + 2, h + 2, M) || hit(xx - w / 2 - 2, yy - h / 2 - 2, w + 4, h + 4, O)) continue;
+      out.push({ x: xx, y: yy, a: (vert ? (rnd() < 0.5 ? 1 : -1) * Math.PI / 2 : (rnd() < 0.5 ? 0 : Math.PI)) + (rnd() - 0.5) * 0.04, c: pickC() }); mark(xx - w / 2, yy - h / 2, w, h); } };
+    band(true); band(false);
+    const [fc, fy] = mk();
+    fy.fillStyle = pick(o, 'floor', '#D2CDC3'); fy.fillRect(0, 0, W, H);
+    const [lc, ly] = mk(); stroke(ly, SW + 8); ly.globalCompositeOperation = 'source-in'; ly.fillStyle = pick(o, 'lit', '#F6F3EC'); ly.fillRect(0, 0, W, H);
+    fy.save(); fy.filter = 'blur(2px)'; fy.drawImage(lc, 0, 0); fy.restore();   // الأرضية تحت الرقم أفتح — الرقم ينقرا حتى لو الفراغ بين الأرقام ضيق
+    const rr = (Y, x, y, w, h, q) => { Y.beginPath(); Y.roundRect(x, y, w, h, q); };
+    const [sc, sy] = mk(); sy.fillStyle = '#000';
+    out.forEach(p => { sy.save(); sy.translate(p.x + 3, p.y + 4); sy.rotate(p.a); rr(sy, -L * 0.47, -D * 0.43, L * 0.94, D * 0.86, D * 0.25); sy.fill(); sy.restore(); });
+    fy.save(); fy.globalAlpha = 0.38; fy.filter = 'blur(5px)'; fy.drawImage(sc, 0, 0); fy.restore();
+    fy.imageSmoothingQuality = 'high';
+    const ims = o.sprites ? o.sprites.map(q => negImg(ctx, q)) : null, cols = o.colors || [ctx.P ? ctx.P.acc : '#888'];
+    out.forEach(p => { fy.save(); fy.translate(p.x, p.y); fy.rotate(p.a);
+      if (ims) fy.drawImage(ims[p.c], -L / 2, -D / 2, L, D); else { fy.fillStyle = cols[p.c % cols.length]; rr(fy, -L / 2, -D / 2, L, D, D * 0.3); fy.fill(); }
+      fy.restore(); });
+    let g = fy.createRadialGradient(260, 200, 0, 260, 200, 1600); g.addColorStop(0, 'rgba(255,250,235,.14)'); g.addColorStop(1, 'rgba(255,250,235,0)'); fy.fillStyle = g; fy.fillRect(0, 0, W, H);
+    g = fy.createRadialGradient(540, 960, 700, 540, 960, 1450); g.addColorStop(0, 'rgba(30,25,20,0)'); g.addColorStop(1, 'rgba(30,25,20,.20)'); fy.fillStyle = g; fy.fillRect(0, 0, W, H);
+    return { canvas: fc, n: out.length, digitW: DW, gap: G };
+  }
+  FX.negNumber = (ctx, t, o) => {
+    if (o.sprites && o.sprites.map(q => negImg(ctx, q)).some(im => !im)) return false;   // اطلب الكل مرة وحدة (settle ينتظرهم سوا)
+    const key = JSON.stringify([o.text, o.sprites && o.sprites.map(q => typeof q === 'string' ? q : q.src), o.colors, o.L, o.D, o.cy, o.w, o.dh, o.sw, o.floor, o.lit, o.seed]);
+    let N = NEGC.get(key); if (!N) { N = negBuild(ctx, o); NEGC.set(key, N); }
+    const { X, E } = ctx, s = pick(o, 's', 0), e = pick(o, 'e', s + 2), a = o.inD ? E.cubicOut(pr(t, s, s + o.inD)) : 1;
+    const z = 1 + (pick(o, 'zoom', 1.02) - 1) * E.cubicInOut(pr(t, s, e));
+    X.save(); X.globalAlpha *= a; zoomAt(X, [540, 960], z); X.drawImage(N.canvas, 0, 0); X.restore();
+    return true;
+  };
+
+  /* 112 مسحة شكل البراند — خلايا بشكل هوية العميل (سداسي للعسل، دائرة، معيّن، كبسولة، مربع، أو شكلك) تتعبى بلونه خلية خلية،
+     وداخلها تنفتح اللقطة الجاية. (نقلة خلايا العسل من ريل خصم ثري بيز — 13 ديسمبر)
+     o: {s (لحظة القطع), A, B (ترسم الإطار كامل — بريل الكلام: قبل القطع MV.video وبعده MV.frameAt(Y, s - 1/30) للي قبله، والعكس للجاية),
+         shape='hex'|'circle'|'diamond'|'pill'|'square'|(Y,cx,cy,r)=>{} , r=70, mode='up'|'down'|'rtl'|'ltr'|'radial',
+         fill=[فاتح, وسط, غامق] (افتراضي لون التمييز), edge (لون حدّ الخلايا), d0=.3, d1=.3} → true وقت المسحة */
+  let SWC = null;
+  const swShape = (Y, shape, cx, cy, r) => {
+    if (typeof shape === 'function') return shape(Y, cx, cy, r);
+    if (shape === 'circle') { Y.moveTo(cx + r, cy); Y.arc(cx, cy, r, 0, Math.PI * 2); return; }
+    if (shape === 'square') { Y.rect(cx - r, cy - r, 2 * r, 2 * r); return; }
+    if (shape === 'pill') { Y.moveTo(cx - r * 1.3 + r * 0.55, cy - r * 0.55); Y.roundRect(cx - r * 1.3, cy - r * 0.55, r * 2.6, r * 1.1, r * 0.55); return; }
+    if (shape === 'diamond') { Y.moveTo(cx, cy - r); Y.lineTo(cx + r, cy); Y.lineTo(cx, cy + r); Y.lineTo(cx - r, cy); Y.closePath(); return; }
+    const a0 = -Math.PI / 2; Y.moveTo(cx + r * Math.cos(a0), cy + r * Math.sin(a0));
+    for (let i = 1; i < 6; i++) { const a = a0 + i * Math.PI / 3; Y.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); } Y.closePath();
+  };
+  FX.shapeWipe = (ctx, t, o) => {
+    const d0 = pick(o, 'd0', 0.3), d1 = pick(o, 'd1', 0.3), tc = o.s; if (t < tc - d0 || t > tc + d1) return false;
+    const { X, E, P } = ctx, k = pr(t, tc - d0, tc + d1), r = pick(o, 'r', 70), shape = o.shape || 'hex', mode = o.mode || 'up';
+    const hex = shape === 'hex', pill = shape === 'pill', dx = hex ? Math.sqrt(3) * r : (pill ? r * 2.75 : r * 1.95), dy = hex ? 1.5 * r : (pill ? r * 1.2 : r * 1.95);
+    const cells = [];
+    for (let row = -1; row * dy < 1920 + r; row++) for (let col = -1; col * dx < 1080 + dx; col++) {
+      const cx = col * dx + (row % 2 && (hex || pill) ? dx / 2 : 0), cy = row * dy; let d;
+      if (mode === 'down') d = cy / 1920; else if (mode === 'rtl') d = 1 - cx / 1080 * 0.85 - cy / 1920 * 0.15; else if (mode === 'ltr') d = cx / 1080 * 0.85 + cy / 1920 * 0.15;
+      else if (mode === 'radial') d = Math.hypot(cx - 540, cy - 900) / 1150; else d = 1 - cy / 1920;
+      cells.push([cx, cy, cl((k - d * 0.55) / 0.45, 0, 1)]);
+    }
+    const acc = (P && P.acc) || '#F2A900', fill = o.fill || [acc, acc, acc];
+    o.A(X);
+    const gr = X.createLinearGradient(0, 0, 0, 1920); gr.addColorStop(0, fill[0]); gr.addColorStop(0.45, fill[1] || fill[0]); gr.addColorStop(1, fill[2] || fill[1] || fill[0]);
+    X.save(); X.beginPath(); for (const [cx, cy, p] of cells) { const q = E.cubicOut(Math.min(1, p * 2)); if (q > 0.01) swShape(X, shape, cx, cy, r * 1.04 * q); }
+    X.fillStyle = gr; X.fill(); X.restore();
+    if (!SWC) { SWC = document.createElement('canvas'); SWC.width = 1080; SWC.height = 1920; }
+    const Gc = SWC.getContext('2d'); Gc.setTransform(1, 0, 0, 1, 0, 0); Gc.globalCompositeOperation = 'source-over'; Gc.clearRect(0, 0, 1080, 1920);
+    Gc.beginPath(); let any = false; for (const [cx, cy, p] of cells) { const q = E.cubicOut(Math.max(0, p * 2 - 1)); if (q > 0.01) { swShape(Gc, shape, cx, cy, r * 1.06 * q); any = true; } }
+    if (any) { Gc.fillStyle = '#000'; Gc.fill(); Gc.globalCompositeOperation = 'source-in'; o.B(Gc); Gc.globalCompositeOperation = 'source-over'; X.drawImage(SWC, 0, 0); }
+    X.save(); X.lineWidth = 3; X.strokeStyle = o.edge || fill[0]; X.globalAlpha = 0.9 * (1 - pr(k, 0.8, 1)); X.beginPath();
+    for (const [cx, cy, p] of cells) if (p > 0.05 && p < 0.98) swShape(X, shape, cx, cy, r * 1.04 * E.cubicOut(Math.min(1, p * 2)));
+    X.stroke(); X.restore();
+    if (ctx.cue) ctx.cue('swish', tc - 0.22, { id: 'sw@' + tc, g: 0.05 });
+    return true;
+  };
+
   G.FX = FX;
 })();

@@ -23,6 +23,7 @@
      MV.faceAt(t)           مستطيل الوجه والفم عند t (face.js من 36_facetrack.py — ماك) أو null — للحركات 85 و86: face: MV.faceAt
      MV.palmAt(t)           الكف عند t (palm.js من 29_handtrack.py — ماك) أو null — للحركة 91: palm: MV.palmAt
      MV.needFont(fam)       يحمّل خط إضافي من مجلد الشغل ('Amiri Quran' للآية 74) — true لو جاهز
+     MV.image(src)          صورة من مجلد الشغل (gen/sofa.png…) أو null لين تتحمّل — settle() ينتظرها (6.13: أغراض FX.negNumber)
      MV.panel(Y, fn?)       يعبّي Y بلون الخلفية ثم fn(Y) — مشهد B جاهز للانتقال
      MV.hideCaption(s, e)   يطفي كابشن المحرّك بنافذة (لما FX.caption يرسم الكابشن بداله)
      MV.scene(name, fn, layer?)  = SCENE_LIST.push بنفس safe() — fn(t) تُنادى كل فريم
@@ -312,6 +313,8 @@
   function frameAt(Y, t, R) { if (G.__SAFE_FLAT) { drawHeld(Y, G.__SAFE_FLAT, R); return true; } const h = held('v', t); if (!h.ok) return false; drawHeld(Y, h.im, R); return true; }
   function personAt(Y, t, R) { if (G.__SAFE_FLAT) return true; const h = held('p', t); if (!h.ok) return false; drawHeld(Y, h.im, R); return true; }
   personAt.ok = t => { const h = held('p', t); return h.ok || !h.bad; };   // لسا يتحمّل = نفترض موجود (settle يحسمها قبل اللقطة)
+  /* 6.13: MV.image(src) = صورة من مجلد الشغل (gen/… أو أي ملف) — null لين تتحمّل، وsettle() ينتظرها (الرسم حتمي). تستخدمها FX.negNumber للأغراض */
+  function image(src) { let h = HELD.get(src); if (!h) { const im = new Image(); h = { im, ok: false, bad: false }; h.p = new Promise(res => { im.onload = () => { h.ok = true; res(); }; im.onerror = () => { h.bad = true; res(); }; }); im.src = src; HELD.set(src, h); } return h.ok ? h.im : null; }
   /* 🧊 طبقة 3D (41_logo3d.js): فريمات PNG شفافة بـthree/<name>/ ترسم فوق المونتاج — MV.overlay('logos', Y, t, R?)
      يرجّع true لو رسم. تحميل الفريم نفس HELD فـsettle() ينتظره (الرسم حتمي). R = مستطيل بإحداثيات الكانفس (افتراضي مقاسها من 0,0). */
   const OVL = new Map();
@@ -412,7 +415,7 @@
     num: (v, d = 0) => westernDigits(Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })),
     drawPath, pathInfo,
     video, person, panel, hideCaption, scene, ready,
-    frameAt, personAt, pending, settle, faceAt, needFont, palmAt, env, overlay,
+    frameAt, personAt, image, pending, settle, faceAt, needFont, palmAt, env, overlay,
     useStyle, get S() { return STY; }, cue, findWord, json,
   };
   G.MV = MV;

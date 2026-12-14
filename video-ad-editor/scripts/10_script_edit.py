@@ -7,6 +7,10 @@
     python 10_script_edit.py <work> keep 1 2 5 6      # يبقي هذي بس ويشيل الباقي
     python 10_script_edit.py <work> apply             # يقرأ script.txt المعدّل ويشيل الناقص منه
     python 10_script_edit.py <work> undo              # يرجّع آخر تعديل
+    python 10_script_edit.py <work> tighten           # 6.13: أي سكتة بين كلمتين أطول من 0.16 ث تصير 0.10 (إيقاع الإعلان بلا هوا)
+         --gap=0.10 --over=0.16                       #   (الطول اللي يبقى · من وين تبدأ تنشد)
+         --vo=aud/voice.wav                           #   فويس فوق لقطات: يشد الصوت نفسه قبل المونتاج ← vo_tight.wav + a.json/caps.json بالأوقات الجديدة
+         --db=-35                                     #   حد السكوت (صوت فيه ضجيج غرفة؟ ارفعه لـ-30)
     (أضف --dry لأي أمر: يوريك النتيجة بلا ما يغيّر شي)
 
 الفكرة: الجملة اللي تنحذف من النص ينحذف مقطعها من الفيديو والصوت، وكل اللي بعدها ينزاح لمكانه.
@@ -106,13 +110,78 @@ if CMD == "dupes":
 
 if CMD == "undo":
     n = 0
-    for f in ("cut.json", "caps.json", "sfx.json"):
+    for f in ("cut.json", "caps.json", "sfx.json", "a.json"):
         if os.path.exists(P(f + ".bak")): shutil.copy(P(f + ".bak"), P(f)); n += 1
     print(f"↩️ رجّعت {n} ملفاً لآخر نسخة." if n else "ما فيه نسخة سابقة.")
     sys.exit(0)
 
+# ── tighten: شد السكتات بين الكلمات (6.13 — ريل بنتا: «سكتات قاعدة تصير… خلهم مترابطين، الرذم سريع») ──
+def _opt(k, d):
+    for a in sys.argv[3:]:
+        if a.startswith("--" + k + "="): return a.split("=", 1)[1]
+    return d
+TIGHT = CMD == "tighten"
+if TIGHT:
+    GAP, OVER, VO = float(_opt("gap", 0.10)), float(_opt("over", 0.16)), _opt("vo", None)
+    import subprocess, tempfile, re as _re2
+    DB = float(_opt("db", -35))
+    ws_all = sorted((w for c in cards for w in c["w"]), key=lambda w: w["s"])
+    # السكوت من موجة الصوت نفسه (نهايات الكلمات بالتفريغ ممدودة فوق السكوت — ما ينعتمد عليها)
+    if VO: wav = VO if os.path.isabs(VO) else P(VO)
+    else:   # صوت التايم-لاين الحالي = مقاطع cut.json من src.mov
+        ck = load("cut.json")["keep"]; wav = tempfile.mktemp(suffix=".wav"); fc = []
+        for i, (a, b) in enumerate(ck): fc.append(f"[0:a]atrim={a:.3f}:{b:.3f},asetpts=PTS-STARTPTS[s{i}]")
+        fc.append("".join(f"[s{i}]" for i in range(len(ck))) + f"concat=n={len(ck)}:v=0:a=1[o]")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", P("src.mov"), "-filter_complex", ";".join(fc), "-map", "[o]", "-ac", "1", wav], check=True)
+    log = subprocess.run(["ffmpeg", "-v", "info", "-i", wav, "-af", f"silencedetect=noise={DB}dB:d={OVER}", "-f", "null", "-"], capture_output=True, text=True).stderr
+    st = [float(x) for x in _re2.findall(r"silence_start: ([0-9.]+)", log)]; en = [float(x) for x in _re2.findall(r"silence_end: ([0-9.]+)", log)]
+    starts = [w["s"] for w in ws_all]; merged = []
+    for a, b in zip(st, en):   # بداية الكلمة بالتفريغ تسبق نطقها أحياناً — نتجاهلها؛ بس كلمة كاملة داخل السكوت = كلام واطي، لا تلمسه
+        if any(a + 0.03 < w["s"] and w["e"] < b - 0.03 for w in ws_all): continue
+        if not starts or b <= starts[0]: lo, hi = 0.0, b - 0.12             # هوا بأول الصوت
+        elif a >= ws_all[-1]["e"]: continue                                   # آخر الصوت: يتعامل معه tail
+        else: lo, hi = a + GAP * 0.6, b - GAP * 0.4                         # يبقى GAP: أكثره بعد الكلمة (النَّفَس)
+        if hi - lo > 0.02: merged.append([round(max(0.0, lo), 3), round(hi, 3)])
+    gone = sum(b - a for a, b in merged)
+    def shift(t): return t - sum(min(t, b) - a for a, b in merged if a < t)
+    def inside(t): return any(a - 1e-6 <= t <= b + 1e-6 for a, b in merged)
+    print(f"🫁 {len(merged)} سكتة أطول من {OVER} ث تنشد لـ{GAP} · المدة {caps['total']:.2f} → {caps['total'] - gone:.2f} (‎-{gone:.2f})")
+    if not merged: sys.exit("ما فيه سكتة تنشد — بلا تغيير.")
+    if DRY: sys.exit(0)
+    if VO:   # فويس فوق لقطات: نشد الصوت نفسه، والمونتاج ينبني بعدها على الأوقات الجديدة (بلا قفزات بنص اللقطة)
+        import subprocess
+        src = VO if os.path.isabs(VO) else P(VO); keep, t0 = [], 0.0
+        for a, b in merged:
+            if a > t0: keep.append([t0, a])
+            t0 = b
+        keep.append([t0, caps["total"] + 5])
+        fc, labs = [], []
+        for i, (a, b) in enumerate(keep):
+            fc.append(f"[0:a]atrim={a:.3f}:{b:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.008,areverse,afade=t=in:d=0.008,areverse[s{i}]"); labs.append(f"[s{i}]")
+        fc.append("".join(labs) + f"concat=n={len(keep)}:v=0:a=1[o]")
+        out = P("vo_tight.wav")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-filter_complex", ";".join(fc), "-map", "[o]", "-ar", "48000", out], check=True)
+        if os.path.exists(P("a.json")):
+            aj = load("a.json")
+            for sg in aj.get("segments", []):
+                sg["start"], sg["end"] = round(shift(sg["start"]), 3), round(shift(sg["end"]), 3)
+                for w in sg.get("words", []): w["start"], w["end"] = round(shift(w["start"]), 3), round(shift(w["end"]), 3)
+            save("a.json", aj)
+        new_cards = [{"s": round(shift(c["s"]), 3), "e": round(shift(c["e"]), 3),
+                      "w": [{**w, "s": round(shift(w["s"]), 3), "e": round(shift(w["e"]), 3)} for w in c["w"]]} for c in cards]
+        for i in range(len(new_cards) - 1):
+            if new_cards[i]["e"] > new_cards[i + 1]["s"]: new_cards[i]["e"] = round(new_cards[i + 1]["s"] - 0.02, 3)
+        save("caps.json", {"total": round(caps["total"] - gone, 3), "cards": new_cards})
+        json.dump({"gap": GAP, "over": OVER, "src": VO, "cut": merged}, open(P("tight.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        print(f"""✅ vo_tight.wav جاهز ({caps['total'] - gone:.2f} ث) · a.json وcaps.json بالأوقات الجديدة (الأصل .orig)
+   الحين ابنِ المونتاج (12_montage.py) على هالأوقات: كل لقطة تبدأ على كلمة — والصوت vo_tight.wav.
+   ⚠️ لقطة يتكلم فيها قدام الكاميرا: صوتها من ملفها، لا تشدّه (حطها بالمونتاج بصوتها وسنكها).""")
+        sys.exit(0)
+    drop = set()
+
 # ── أي جُمل تنشال؟ ────────────────────────────────────────────────────────
-if CMD == "drop":
+if TIGHT: pass
+elif CMD == "drop":
     drop = {int(a) - 1 for a in ARGS}
 elif CMD == "keep":
     keep_i = {int(a) - 1 for a in ARGS}
@@ -127,36 +196,37 @@ elif CMD == "apply":
         if head.isdigit(): alive.add(int(head) - 1)
     drop = {i for i in range(len(cards)) if i not in alive}
 else:
-    sys.exit("الأوامر: show · dupes · drop · keep · apply · undo")
+    sys.exit("الأوامر: show · dupes · drop · keep · apply · undo · tighten")
 
 drop = {i for i in drop if 0 <= i < len(cards)}
-if not drop: sys.exit("ما فيه جملة تنشال — بلا تغيير.")
+if not drop and not TIGHT: sys.exit("ما فيه جملة تنشال — بلا تغيير.")
 if len(drop) == len(cards): sys.exit("❌ هذا يشيل الفيديو كله — ألغيت.")
 
 # ── فترات الحذف على التايم-لاين الحالي ────────────────────────────────────
-iv = []
-for i in sorted(drop):
-    c = cards[i]
-    a = max(0.0, c["w"][0]["s"] - PAD_L)
-    b = min(caps["total"], c["w"][-1]["e"] + PAD_R)
-    if i + 1 < len(cards):                       # لا تاكل بداية الجملة اللي بعدها
-        b = min(b, cards[i + 1]["w"][0]["s"] - 0.02)
-    if b > a: iv.append([a, b])
-iv.sort(); merged = []
-for a, b in iv:
-    if merged and a - merged[-1][1] < 0.05: merged[-1][1] = max(merged[-1][1], b)
-    else: merged.append([a, b])
-gone = sum(b - a for a, b in merged)
+if not TIGHT:   # drop/keep/apply: فترات الجُمل المحذوفة (tighten حسبها فوق)
+    iv = []
+    for i in sorted(drop):
+        c = cards[i]
+        a = max(0.0, c["w"][0]["s"] - PAD_L)
+        b = min(caps["total"], c["w"][-1]["e"] + PAD_R)
+        if i + 1 < len(cards):                       # لا تاكل بداية الجملة اللي بعدها
+            b = min(b, cards[i + 1]["w"][0]["s"] - 0.02)
+        if b > a: iv.append([a, b])
+    iv.sort(); merged = []
+    for a, b in iv:
+        if merged and a - merged[-1][1] < 0.05: merged[-1][1] = max(merged[-1][1], b)
+        else: merged.append([a, b])
+    gone = sum(b - a for a, b in merged)
 
-def shift(t):                                    # وقت جديد بعد الحذف
-    return t - sum(min(t, b) - a for a, b in merged if a < t)
-def inside(t):
-    return any(a - 1e-6 <= t <= b + 1e-6 for a, b in merged)
+    def shift(t):                                    # وقت جديد بعد الحذف
+        return t - sum(min(t, b) - a for a, b in merged if a < t)
+    def inside(t):
+        return any(a - 1e-6 <= t <= b + 1e-6 for a, b in merged)
 
-print("راح ينشال:")
-for i in sorted(drop): print("  ✂️ " + line(i, cards[i]).strip())
-print(f"المدة: {caps['total']:.2f} → {caps['total']-gone:.2f} ثانية (‎-{gone:.2f})")
-if DRY: sys.exit(0)
+    print("راح ينشال:")
+    for i in sorted(drop): print("  ✂️ " + line(i, cards[i]).strip())
+    print(f"المدة: {caps['total']:.2f} → {caps['total']-gone:.2f} ثانية (‎-{gone:.2f})")
+    if DRY: sys.exit(0)
 
 # ── 1) cut.json: نقل فترات الحذف لزمن الفيديو الأصلي ─────────────────────
 cut = load("cut.json"); keep = [list(x) for x in cut["keep"]]
@@ -178,7 +248,7 @@ for a, b in keep:
             if ds > x: out.append([x, ds])
             if de < y: out.append([de, y])
         parts = out
-    new_keep += [p for p in parts if p[1] - p[0] >= MIN_SEG]
+    new_keep += [p for p in parts if p[1] - p[0] >= (0.04 if TIGHT else MIN_SEG)]
 cut["keep"] = new_keep
 cut["total"] = round(sum(b - a for a, b in new_keep), 3)
 save("cut.json", cut)
@@ -202,9 +272,11 @@ if os.path.exists(P("sfx.json")):
     for k, v in list(sfx.items()):
         if not isinstance(v, list): continue
         out = []
-        for t in v:
-            if inside(t): killed += 1
-            else: out.append(round(shift(t), 3)); moved += 1
+        for t in v:   # رقم، أو [وقت، …] (fx/counter)
+            t0 = t if isinstance(t, (int, float)) else (t[0] if isinstance(t, list) and t and isinstance(t[0], (int, float)) else None)
+            if t0 is None: out.append(t); continue
+            if inside(t0): killed += 1; continue
+            out.append(round(shift(t0), 3) if t is t0 else [round(shift(t0), 3)] + t[1:]); moved += 1
         sfx[k] = out
     save("sfx.json", sfx)
     print(f"المؤثرات: {moved} انزاحت · {killed} انشالت")
