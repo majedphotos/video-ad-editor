@@ -334,11 +334,20 @@ def main():
         # 🎨 الكفر (JPEG) يتحوّل bt709 بدقة · الفيديو نفسه ما ينلمس لونه.
         # ⛔ الصورة والصوت كل واحد بفلتر مستقل (-filter_complex مرتين): لو انجمعوا بفلتر واحد ffmpeg يطيّر ملف الألوان (colr prof)
         # من الناتج ومشغّل أبل يعرض الريل أفتح 9 من 255. الفحص: tools/color-check.sh
-        fc = ["-filter_complex", "[1:v]" + VF_ENCODE + ",scale=1080:1920,setsar=1,fps=30,format=yuv420p[c];[0:v]scale=1080:1920,setsar=1,fps=30,format=yuv420p[v];[c][v]concat=n=2:v=1:a=0[ov]"]
+        # 🎞️ 6.12.x: الكفر ياخذ فريمات الفيديو نفسها (فيلم موشن 60 يبقى 60) — كان ثابت 30 فيطيّح نعومة الموشن.
+        fr = "30"
+        for key in ("r_frame_rate", "avg_frame_rate"):
+            v = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", f"stream={key}", "-of", "csv=p=0", first],
+                               capture_output=True, text=True).stdout.strip().split(",")[0]
+            try:
+                n, d = (v.split("/") + ["1"])[:2]
+                if 10 <= float(n) / float(d) <= 120: fr = v; break
+            except (ValueError, ZeroDivisionError): pass
+        fc = ["-filter_complex", "[1:v]" + VF_ENCODE + f",scale=1080:1920,setsar=1,fps={fr},format=yuv420p[c];[0:v]scale=1080:1920,setsar=1,fps={fr},format=yuv420p[v];[c][v]concat=n=2:v=1:a=0[ov]"]
         maps = ["-map", "[ov]"]
         if has_a:
             fc += ["-filter_complex", "[2:a]aresample=48000[s];[0:a]aresample=48000[a];[s][a]concat=n=2:v=0:a=1[oa]"]; maps += ["-map", "[oa]", "-c:a", "aac", "-b:a", "192k"]
-        base = ["ffmpeg", "-v", "error", "-y", "-i", first, "-loop", "1", "-t", f"{hold}", "-framerate", "30", "-i", cj,
+        base = ["ffmpeg", "-v", "error", "-y", "-i", first, "-loop", "1", "-t", f"{hold}", "-framerate", fr, "-i", cj,
                 "-f", "lavfi", "-t", f"{hold}", "-i", "anullsrc=r=48000:cl=stereo", *fc, *maps,
                 "-c:v", "libx264", "-pix_fmt", "yuv420p",
                 "-bsf:v", "h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0"]   # وسوم bt709 داخل الفيديو (مثل 06_encode) — ما تمس ملف ألوان الحاوية
