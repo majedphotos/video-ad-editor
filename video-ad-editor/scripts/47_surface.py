@@ -361,6 +361,7 @@ if "--static" not in A and len(ids) > 2:
             print(f"🎥 الكاميرا تتحرك ({moved:.0f} بكسل) — السطح يلحقها من {src}")
         else: print("🎥 الكاميرا ثابتة")
 
+GAIN = BASE = None
 def clean():
     """الكتابة المطبوعة على السطح ← لون السطح نفسه من حولها. بإحداثيات السطح، فتمشي معه"""
     ss = min(2.0, 2200 / max(w, h), max(scale(H, *c) for c in corners)); cw, ch = int(round(w * ss)), int(round(h * ss)); M = H @ np.diag([1 / ss, 1 / ss, 1])
@@ -377,7 +378,17 @@ def clean():
         g, n = cv2.GaussianBlur(f * ok[..., None], (0, 0), z), cv2.GaussianBlur(ok, (0, 0), z); t = (wt < 0.15) & (n > 0.02); fill[t] = (g / np.maximum(n, 1e-4)[..., None])[t]; wt[t] = n[t]
     sm = cv2.GaussianBlur(fill, (0, 0), s0 * 0.5); rng = np.random.default_rng(1); sd = float(np.std((f - cv2.GaussianBlur(f, (0, 0), 2))[ok > 0])) if ok.any() else 1.0
     sm += rng.normal(0, min(sd, 3.0), (ch, cw, 1)); al = cv2.GaussianBlur(m.astype(np.float32), (0, 0), q * 0.45) * 255
-    cv2.imwrite(os.path.join(W, f"surf_clean_{NAME}.png"), np.dstack([sm.clip(0, 255), al]).astype(np.uint8)); return float((m > 0).mean())
+    cv2.imwrite(os.path.join(W, f"surf_clean_{NAME}.png"), np.dstack([sm.clip(0, 255), al]).astype(np.uint8))
+    # إضاءة الجوال تتغيّر وهو يقرب؟ الرقعة تفتح وتغمق مع السطح: نسبة إضاءة ما حول الكتابة بكل فريم لفريم القياس
+    ring = cv2.erode(((m == 0) & inside & (inv(zone) > 128)).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    if ring.sum() < 200: ring = (m == 0) & inside
+    lv = []
+    for k, i in enumerate(ids):
+        Hi = (Hs[k] if Hs else H) @ np.diag([1 / ss, 1 / ss, 1]); q = cv2.warpPerspective(frame(i), Hi, (cw, ch), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP); lv.append(q[ring].astype(float).mean(0)[::-1])
+    lv = np.array(lv); g = lv / np.maximum(1.0, lv[ids.index(ref)]); kk = np.exp(-0.5 * (np.arange(-2, 3) / 1.0) ** 2); kk /= kk.sum()      # لكل لون لحاله (الجوال يغيّر حرارة اللون بعد)
+    g = np.stack([np.convolve(np.pad(g[:, c], 2, mode="edge"), kk, "valid") for c in range(3)], 1)
+    global GAIN, BASE; BASE = [int(round(x)) for x in lv[ids.index(ref)]]; GAIN = [[round(float(x), 3) for x in r] for r in g] if np.abs(g - 1).max() > 0.02 else None
+    return float((m > 0).mean())
 if "--clean" in A and not (opt("--clean") or "").count(","): sys.exit("❌ --clean يبي منطقة الكتابة: \"x0,y0,x1,y1\" (ينظف داخلها بس — عشان ما يشيل منتج)")
 if "--clean" in A: print(f"🧽 surf_clean_{NAME}.png — نظّف {clean() * 100:.0f}٪ من السطح ← DEPTH.clean({{on:'{NAME}', s:{t0:g}, e:{t1:g}, hard:true}})")
 near, far = max(scale(H, *c) for c in corners), min(scale(H, *c) for c in corners)
@@ -390,6 +401,7 @@ mk = np.zeros((CH, CW), np.uint8); cv2.fillConvexPoly(mk, C.clip(-9000, 9000).ro
 if pmask is not None: mk[pmask > 0.3] = 0
 lm = float(np.median(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)[mk > 0])) if (mk > 0).any() else 120.0
 D[NAME] = dict(w=round(float(w), 2), h=round(float(h), 2), lum=round(lm), f0=ids[0], f1=ids[-1], H=[rd(x) for x in Hs] if Hs else rd(H))
+if GAIN: D[NAME].update(gain=GAIN, base=BASE)
 open(js, "w", encoding="utf-8").write("/* 47_surface.py — أسطح المكان: w×h بوحدة السطح، وH من السطح لكادر 1080×1920 (فريم بفريم لو الكاميرا تتحرك) */\nwindow.SURF=" + json.dumps(D) + ";\n")
 T = []
 for i in (ids[0], ref, ids[-1]):

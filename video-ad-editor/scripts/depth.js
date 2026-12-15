@@ -236,7 +236,10 @@
   }
   /* الكتابة المطبوعة على السطح (47 --clean): رقعة بلون السطح نفسه تنلف تحت كلامك */
   const CLEANS = [];
-  function drawClean(Y, o, t) { if (t < o.s || t > o.e || G.__SAFE_FLAT) return; const S = surf(o.on), im = G.MV && MV.image && MV.image('surf_clean_' + o.on + '.png'); if (!im) return; const a = pr(t, o.s, o.s + (o.inD || 0.2)) * (1 - pr(t, o.e - (o.outD || 0.2), o.e)), a1 = o.hard ? 1 : a, b = S.clean || [0, 0, S.w, S.h]; if (a1 > 0.003) warp(Y, surfM(o.on, t), b, y => y.drawImage(im, b[0], b[1], b[2] - b[0], b[3] - b[1]), { a: a1 }); }
+  function drawClean(Y, o, t) { if (t < o.s || t > o.e || G.__SAFE_FLAT) return; const S = surf(o.on), im = G.MV && MV.image && MV.image('surf_clean_' + o.on + '.png'); if (!im) return; const a = pr(t, o.s, o.s + (o.inD || 0.2)) * (1 - pr(t, o.e - (o.outD || 0.2), o.e)), a1 = o.hard ? 1 : a, b = S.clean || [0, 0, S.w, S.h]; let src = im;
+    if (S.gain) { const g = S.gain[cl(Math.round(t * 30) + 1 - S.f0, 0, S.gain.length - 1)], mx = Math.max(...g, 0.01), c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const q = c.getContext('2d');   // إضاءة السطح بهالفريم
+      q.filter = 'brightness(' + mx + ')'; q.fillStyle = 'rgb(' + (S.base || [60, 60, 60]).join(',') + ')'; q.fillRect(0, 0, c.width, c.height); q.drawImage(im, 0, 0); q.filter = 'none'; q.globalCompositeOperation = 'multiply'; q.fillStyle = 'rgb(' + g.map(v => Math.round(255 * v / mx)).join(',') + ')'; q.fillRect(0, 0, c.width, c.height); q.globalCompositeOperation = 'destination-in'; q.drawImage(im, 0, 0); src = c; }
+    if (a1 > 0.003) warp(Y, surfM(o.on, t), b, y => y.drawImage(src, b[0], b[1], b[2] - b[0], b[3] - b[1]), { a: a1 }); }
   function placeAt(Y, t) {           // التدرّج ← رسمات السطح ← الكلام، بترتيب كتابتها
     for (const o of CLEANS) drawClean(Y, o, t);
     for (const o of SCRIMS) drawScrim(Y, o, t);
