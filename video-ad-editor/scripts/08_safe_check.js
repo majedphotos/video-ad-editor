@@ -8,7 +8,9 @@
    شلون: نرسم الشريحة نفسها بس نبدّل صورة الفيديو (ولقطات البي-رول والصور المولّدة) بلون مسطّح — فكل ما تبقّى = رسمك أنت.
    نفس حمولة init اللي يستخدمها 04_render_frames.js (theme + studio.json + behind.json + outro) — فاللي تفحصه = اللي ينرسم.
    نعدّ بكسلات رسمك داخل كل منطقة خطرة.
-   الحدود تتعدّل بملف <work>/safe.json إذا احتجت.                                             */
+   الحدود تتعدّل بملف <work>/safe.json إذا احتجت.
+   🙂 6.14 الوجه: ولا حرف عليه. نلوّن مكان الوجه بالفيديو (وبالقصّ) ونشوف شنو يغطيه من رسمك بعد كل حركات الكاميرا —
+   الكلام ورا راسك ما ينحسب (أنت تغطيه). الوجوه: behind.json ← face.json ← أداة الماك. --noface يتخطّاه.                */
 const path=require('path'), fs=require('fs');
 const W=path.resolve(process.argv[2])+path.sep;
 /* 🎞️ معرض الحركات: compose.html يطلب moves.js + moves-compose.js من مجلد الشغل — لو ناقصين ننسخهم من السكل قبل الفتح
@@ -26,6 +28,17 @@ async function movesInject(p){ if(await p.evaluate(()=>!!(window.FX&&window.MV&&
   for(const f of ['styles.js','moves.js','moves-compose.js']){ const src=[W+f,MOVES_SRC[f]].find(x=>fs.existsSync(x)); if(!src) continue;
     if(f==='styles.js'&&src===MOVES_SRC[f]){ try{ await p.addScriptTag({content:require(src).bundle()}); continue; }catch(e){} } await p.addScriptTag({path:src}); } }
 const SHOT=process.argv.includes('--shot');
+/* وجوه فريمات الفحص بإحداثيات فريم vfr النسبية 0..1 */
+function facesFor(times){
+  const F={}, need=[], VD=W+'vfr/'; if(process.argv.includes('--noface')||!fs.existsSync(VD)) return F;
+  const bf=(BEHIND&&BEHIND.faces)||{}; const cp=require('child_process'), os=require('os');
+  for(const t of times){ const i=Math.round(t*30)+1, id=String(i).padStart(5,'0'); if(!fs.existsSync(VD+id+'.jpg')) continue; need.push(id); }
+  const uniq=[...new Set(need)], exe=W+'bt/facetrack'; let ok=fs.existsSync(exe);
+  if(!ok&&process.platform==='darwin'){ try{ fs.mkdirSync(W+'bt',{recursive:true}); cp.execSync('swiftc -O -o '+JSON.stringify(exe)+' '+JSON.stringify(path.join(__dirname,'facetrack.swift')),{stdio:'pipe'}); ok=true; }catch(e){} }
+  if(ok){ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'fc_')); try{ for(const id of uniq) fs.symlinkSync(fs.realpathSync(VD+id+'.jpg'),path.join(tmp,id+'.jpg'));
+      cp.execFileSync(exe,[tmp,path.join(tmp,'o.json')],{stdio:'pipe',maxBuffer:1e8}); for(const r of JSON.parse(fs.readFileSync(path.join(tmp,'o.json'),'utf8'))) if(r.face&&r.face.w) F[parseInt(r.f,10)]=[r.face.x,r.face.y,r.face.w,r.face.h]; }catch(e){ ok=false; } try{ fs.rmSync(tmp,{recursive:true,force:true}); }catch(e){} }
+  if(!ok) for(const id of uniq){ const q=bf[parseInt(id,10)]; if(q) F[parseInt(id,10)]=[q.x/1080,q.y/1920,q.w/1080,q.h/1920]; }
+  return F; }
 const CFG=JSON.parse(fs.readFileSync(W+'sfx.json','utf8'));
 const THEME=fs.existsSync(W+'theme.json')?JSON.parse(fs.readFileSync(W+'theme.json','utf8')):{};
 const caps=JSON.parse(fs.readFileSync(W+'caps.json','utf8'));
@@ -136,6 +149,35 @@ const FLAT_B='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2
   for(let t=caps.total;t<DUR;t+=0.3) T.add(+t.toFixed(2));
   const times=[...T].filter(t=>t>=0&&t<DUR).sort((a,b)=>a-b);
 
+  /* ── الوجه: رسمتين الفرق بينهم لون مكان الوجه بس. البكسل اللي ما تغيّر داخله = شي رسمته فوق الوجه ── */
+  const FACES=facesFor(times), FT=times.filter(t=>FACES[Math.round(t*30)+1]);
+  const faceHits=!FT.length?[]:await p.evaluate(async(FT,FACES,dirs)=>{
+    const cv=document.getElementById('cv'), X=cv.getContext('2d',{willReadFrequently:true}), W=1080, H=1920;
+    const VF=document.getElementById('VF'), mk=(w,h)=>{const c=document.createElement('canvas'); c.width=w; c.height=h; return c;};
+    const load=src=>new Promise(r=>{const im=new Image(); im.onload=()=>r(im); im.onerror=()=>r(null); im.src=src;});
+    const one=async t=>{
+      const i=Math.round(t*30)+1, f=FACES[i]; if(!f) return null; const id=String(i).padStart(5,'0');
+      const src=await load('vfr/'+id+'.jpg'); if(!src) return null; const w=540, h=Math.round(540*src.naturalHeight/src.naturalWidth);
+      /* وسط الوجه: العيون لين الذقن (70٪ عرض × 80٪ ارتفاع) — بلا حواف الشعر */
+      const R=[(f[0]+f[2]*0.15)*w,(f[1]+f[3]*0.14)*h,f[2]*0.7*w,f[3]*0.8*h];
+      const per=await load('bt/person/'+id+'.png'), inR=per&&dirs.some(r=>i>=r[0]&&i<=r[1]);
+      const pic=c=>{ const a=mk(w,h), y=a.getContext('2d'); y.fillStyle='#7a1f1f'; y.fillRect(0,0,w,h); y.fillStyle=c; y.fillRect(...R); return a; };
+      const shot=async c=>{ const a=pic(c), u=a.toDataURL('image/png'); const im=await load(u); if(window.setPerson){ let pu=null; if(inR){ const b=mk(w,h), y=b.getContext('2d'); y.drawImage(per,0,0,w,h); y.globalCompositeOperation='source-in'; y.drawImage(a,0,0); pu=b.toDataURL('image/png'); } await window.setPerson(pu,null); }
+        window.draw(t); if(window.MV&&MV.pending&&MV.pending()) await MV.settle(); await window.setFrame(u); window.__SAFE_FLAT=im; window.draw(t); const d=X.getImageData(0,0,W,H).data; window.__SAFE_FLAT=null; return d; };
+      const A=await shot('#10c0ff'), B=await shot('#ffe010'); let x0=W,y0=H,x1=-1,y1=-1,n=0;
+      for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const k=(y*W+x)*4; if(Math.abs(A[k]-B[k])+Math.abs(A[k+1]-B[k+1])+Math.abs(A[k+2]-B[k+2])>70){ n++; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; } }
+      if(n<600) return null;                                    /* الوجه مو ظاهر (شرح كامل، بي-رول) أو أصغر من 25 بكسل */
+      const bw=x1-x0+1, bh=y1-y0+1, edge=x0<3||y0<3||x1>W-4||y1>H-4, as=R[2]/R[3]; let area=bw*bh;
+      if(!edge){ const full=Math.max(bw*bw/as,bh*bh*as); if(full>area*1.12) area=full; }          /* شريط غطى نص الوجه: نكمّل المساحة من تناسبه */
+      area-=bw+bh;                                               /* حواف المستطيل نص بكسل — لا تنحسب */
+      return {t,cov:Math.max(0,1-n/area),box:[x0,y0,bw,bh]}; };
+    const out=[];
+    for(const t of FT){ const r=await one(t); if(!r||r.cov<0.03) continue;
+      let keep=true; for(const d of [-0.2,0.2]){ const q=t+d; if(q<0||!FACES[Math.round(t*30)+1]) continue; const i=Math.round(q*30)+1; if(!FACES[i]) FACES[i]=FACES[Math.round(t*30)+1]; const z=await one(q); if(z&&z.cov<0.03) keep=false; }   /* انتقال سريع يمر = مو كلام واقف على الوجه */
+      if(keep) out.push(r); }
+    return out;
+  },FT,FACES,(BEHIND&&BEHIND.ranges)||[]);
+
   const res=await p.evaluate(async(times,zones,bg,FA,FB,BH)=>{
     const CLEAR='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
     const person=async t=>{ if(!BH||!window.setPerson) return; const i=Math.round(t*30)+1;
@@ -211,6 +253,11 @@ const FLAT_B='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2
     if(!ok&&z.hard) bad.push(z);
     console.log(`${ok?'✅':(z.hard?'❌':'⚠️ ')} ${z.k}: ${pct(z.worst)} من المساحة عند ${z.at.toFixed(2)}ث (المسموح ${pct(z.max)})`);
   }
+  if(FT.length){ const w=faceHits.slice().sort((a,b)=>b.cov-a.cov)[0];
+    console.log(w?`❌ الوجه: رسمك يغطي ${Math.round(w.cov*100)}٪ منه عند ${w.t.toFixed(2)}ث${faceHits.length>1?' (و'+(faceHits.length-1)+' لحظة ثانية: '+faceHits.filter(x=>x!==w).slice(0,6).map(x=>x.t.toFixed(1)).join('، ')+')':''} — انقله ورا الراس أو على سطح بالمكان أو فوق (references/place-text.md)`
+      :`✅ الوجه: ولا شي عليه (${FT.length} لقطة فيها وجه)`);
+    if(w) bad.push({k:'face',hard:true,max:0.03,worst:w.cov,at:w.t}); }
+  else if(!process.argv.includes('--noface')) console.log('ℹ️  الوجه ما انفحص (ما لقيت وجه، أو الجهاز مو ماك) — شوفه بعينك بورقة اللقطات');
   const worst=zones.slice().sort((a,b)=>(b.worst/b.max)-(a.worst/a.max))[0];
 
   if(SHOT&&worst&&bad.length){        /* لقطة حقيقية وفوقها المناطق بالأحمر — بس لو فيه فشل، وبعرض 540 */
