@@ -8,6 +8,7 @@
 ## 1) إيقاع بلا هوا
 أي سكتة بين جملتين أطول من 0.16 ث تصير 0.10. القطع على الكلمة، ولا وقفة بأول أي لقطة.
 ```bash
+python3 scripts/10_script_edit.py <work> retakes --vo=aud/voice.wav    # أول شي: الجملة المعادة تنشال والأخيرة تبقى ← vo_clean.wav (فيديو الكلام: show يسويها بروحه)
 python3 scripts/10_script_edit.py <work> tighten                       # فيديو كلام (cut.json): يشد ويزحف الكابشن والمؤثرات
 python3 scripts/10_script_edit.py <work> tighten --vo=aud/voice.wav    # فويس فوق لقطات: يشد الصوت نفسه ← vo_tight.wav + a.json/caps.json
 ```

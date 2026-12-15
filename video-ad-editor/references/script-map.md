@@ -20,7 +20,7 @@
 | `07_contact_sheet.sh` | ورقة لقطات وحدة: 3 أعمدة × صفّين (6 بالكثير) | مشترك |
 | `08_safe_check.js` | المنطقة الآمنة + الهوك (نفس حمولة 04: theme + studio + behind) | الخفيف |
 | `09_srt.py` | ملف ترجمة + نص الكابشن | مشترك |
-| `10_script_edit.py` | `show` (يطبع النص والجمل المعادة) · `drop` · `keep` · `undo` | مشترك |
+| `10_script_edit.py` | `show` (يشيل الجمل المعادة أول مرة ويطبع النص) · `retakes [رقم] [--vo=]` · `drop` · `keep` · `undo` · `<الصوت> voice <السكربت>` = نفس الكشف على صوت بلا فيديو: الأخيرة تبقى، القص بسكتة بس، الزيادة تبقى، `--out` صوت نظيف، `--json` قائمة + `keep` (يستخدمه `voice.py --own` بروحه) | مشترك |
 | `11_behind_text.js` + `personmask.swift` | أنماط القصّ الثلاثة (`references/cut-styles.md`) | الخفيف (ماك) |
 | `12_montage.py` | **وضع المونتاج** (`references/montage.md`) | مستقل |
 | `13_collage.js` · `13_collage_sfx.py` · `collage.TEMPLATE.html` | أسلوب الكولاج (`references/collage.md`) | مستقل |

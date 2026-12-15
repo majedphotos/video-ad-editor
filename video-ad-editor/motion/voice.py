@@ -9,6 +9,8 @@
   python3 voice.py <proj> --align whisper     # توقيت الكلمات من وِسبر بدل حدود edge-tts
   python3 voice.py <proj> --own voice.wav [--whisper-model small]
                                               # صوت الشخص نفسه: وِسبر يوقّت الكلمات ويقسّمه على أسطر script.json
+                                              # ويشيل الجمل المعادة بروحه: الأخيرة من كل سطر تبقى (scripts/10_script_edit.py — نفس كشف فيديو الكلام)
+                                              # والقائمة تنطبع وتنحفظ بـvo/retakes.json · --keep-retakes يخلي التسجيل كامل
 
 script.json: [{"id":"l1","text":"...","rate":"+5%","pitch":"+0Hz","gap_after":0.2,"voice":"..."}]
 المخرج: <proj>/vo/<id>.wav (48k mono) + <proj>/vo/words.json
@@ -130,9 +132,12 @@ def main():
     ap.add_argument('proj'); ap.add_argument('--voice'); ap.add_argument('--rate'); ap.add_argument('--pitch')
     ap.add_argument('--only'); ap.add_argument('--force', action='store_true')
     ap.add_argument('--align', choices=['boundary', 'whisper'], default='boundary')
-    ap.add_argument('--own'); ap.add_argument('--whisper-model', default='small')
+    ap.add_argument('--own'); ap.add_argument('--whisper-model')
     ap.add_argument('--keep-silence', action='store_true')   # مع --own: لا تقصّر السكتات الطويلة
+    ap.add_argument('--keep-retakes', action='store_true')   # مع --own: لا تشيل الجمل المعادة
     a = ap.parse_args()
+    if not a.whisper_model:                                     # صوته: turbo لو منزّل (small يطيّح بداية التسجيل ويحط حدود وسط الكلام)
+        a.whisper_model = 'turbo' if a.own and os.path.exists(os.path.expanduser('~/.cache/whisper/large-v3-turbo.pt')) else 'small'
     P = os.path.abspath(a.proj); VO = os.path.join(P, 'vo'); os.makedirs(VO, exist_ok=True)
     script = json.load(open(os.path.join(P, 'script.json'), encoding='utf-8'))
     proj = json.load(open(os.path.join(P, 'project.json'), encoding='utf-8'))
@@ -156,6 +161,22 @@ def main():
         print(f'🎙  صوتك: {os.path.basename(src)} ({len(x)/SR:.1f}s) → وِسبر {a.whisper_model} …', flush=True)
         tmpw = os.path.join(VO, '_own_48k.wav'); write_wav(tmpw, x)
         heard = whisper_words(tmpw, a.whisper_model, prompt=' '.join(L['text'] for L in script)[:600])
+        # ── الجمل المعادة (ذوق 26): الأخيرة من كل سطر تبقى، اللي قبلها تنشال — القص بس داخل سكتة
+        import importlib.util
+        _sp = importlib.util.spec_from_file_location('script_edit', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts', '10_script_edit.py'))
+        RT = importlib.util.module_from_spec(_sp); _sp.loader.exec_module(RT)
+        chunk = RT.whisper_chunker(a.whisper_model, None, VO)
+        heard, _ = RT.fill_holes(x, heard, chunk)               # وِسبر أحياناً يطيّح مقطع كامل
+        if not a.keep_retakes:
+            res = RT.detect(x, heard, [L['text'] for L in script], verify=chunk)
+            RT.report(res, [L['text'] for L in script])
+            json.dump({'source': os.path.basename(src), **{k: res[k] for k in ('drops', 'keep', 'extras', 'warn', 'missing')}},
+                      open(os.path.join(VO, 'retakes.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+            if res['drops']:
+                x, tmap = RT.apply(x, res['drops'])
+                heard = [{**h, 's': tmap(h['s']), 'e': tmap(h['e'])} for h in heard
+                         if tmap(h['s']) is not None and tmap(h['e']) is not None]
+                print(f'  ↪ بعد شيل الإعادات: {len(x)/SR:.1f}s — التقسيم على الأسطر من هالنسخة')
         allw, owner = [], []
         for li, L in enumerate(script):
             for w in split_words(L['text']): allw.append(w); owner.append(li)
