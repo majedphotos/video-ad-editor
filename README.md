@@ -242,7 +242,7 @@ majedphotos/majed-plugins
 كل اللي فوق انبنى بكلود. بالدورة تتعلم شلون تبني أدواتك انت: سكلات، أتمتة، ومحتوى يشتغل لك — من الصفر وبالعربي.
 
 <p align="center">
-  <a href="https://www.dawrat.com/course/ahtrf-klwd-90f4"><img alt="دورة احترف كلود 2026" src="_pkg/course-banner.png" width="49%"></a>
+  <a href="https://shatla.link/majedalzaabi/claude?utm_source=github&utm_medium=readme&utm_campaign=video-ad-editor"><img alt="دورة احترف كلود" src="_pkg/course-banner.png" width="49%"></a>
   <a href="https://www.instagram.com/channel/Abb1FvYoeUSGuaVM/"><img alt="قروب كلود المجاني على انستقرام" src="_pkg/group-banner.png" width="49%"></a>
 </p>
 
