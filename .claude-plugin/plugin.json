@@ -1,7 +1,7 @@
 {
   "name": "majed-video",
-  "version": "6.14.0",
-  "description": "Arabic video editing for Claude Code — 6 skills: talking-head reels, product review reels with voiceover, 3D motion explainers, podcasts, beat-synced montage, covers & thumbnails. DaVinci Resolve is a separate add-on (majed-davinci).",
+  "version": "6.15.0",
+  "description": "Arabic video editing for Claude Code — 7 skills: talking-head reels, realistic AI short films, product review reels with voiceover, 3D motion explainers, podcasts, beat-synced montage, covers & thumbnails. DaVinci Resolve is a separate add-on (majed-davinci).",
   "author": {
     "name": "Majed Alzaabi",
     "url": "https://github.com/majedphotos"

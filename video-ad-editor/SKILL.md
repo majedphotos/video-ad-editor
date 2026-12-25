@@ -29,9 +29,10 @@ description: يمنتج فيديو كلام للكاميرا إلى ريل أو 
 | نص أو فكرة، بلا شخص | شرح بالموشن | `references/motion-mode.md` |
 | آيفون أو ماك بوك أو آيباد حقيقي يلف وشاشته لقطة حقيقية | أجهزة 3D حقيقية بالموشن | `references/devices-3d.md` |
 | «اشرح لي شلون يشتغل …» (جهاز، آلة) | الجهاز كآلة ترتسم وتشتغل | `references/machine-explainer.md` |
+| «فيلم قصير»، «ماتش كت»، لقطات مولّدة واقعية، فيلم من صور قديمة | فيلم قصير واقعي | `references/film.md` |
 | رابط موقع أو «اشرح التطبيق» | شرح موقع/تطبيق | `references/motion-mode.md` |
 
-لو فيه سكل منفصل لهالوضع منصّب (`review-video` أو `motion-video` أو `podcast-video` أو `montage-video`)، هو أولى.
+لو فيه سكل منفصل لهالوضع منصّب (`review-video` أو `motion-video` أو `podcast-video` أو `montage-video` أو `film-video`)، هو أولى.
 
 ⛔ **لا تسأله «أي وضع تبي؟»** — قل له بجملة شنو فهمت، وكمّل.
 

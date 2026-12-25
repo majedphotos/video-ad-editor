@@ -52,6 +52,7 @@
 | `44_matte.py` | 🆕 6.5 قصّ الشخص ببيريف نت (حواف شعر ناعمة) + تنظيف لون الغرفة من الأطراف + لون الغرفة ← `depth.json` (يناديه `11_behind_text.js` — `MATTE=apple` للماك) | مشترك |
 | `depth.js` | 🆕 6.5 العمق: الغرفة ← كلام ورا ← الشخص ← كلام قدام + كاميرا بين الطبقات + كلمة مضيئة تنوّر + لون الغرفة + `DEPTH.box` — `references/depth.md` | الخفيف |
 | `47_surface.py` | 🆕 6.14 أسطح المكان (طوفة، أرض، شاشة): `scan` يقترح وين ينكتب · `set` يطلّع المنظور من خطوط المكان ويلحقه مع الكاميرا ← `surf.js` لـ`DEPTH.write` | مشترك |
+| `48_film.py` | 🆕 6.15 الفيلم القصير الواقعي: `cost` · `strip` شريط استمرارية · `match` فحص الماتش كت · `measure` إضاءة وحدة مقابل تصوير حقيقي · `vo` تعليق · `build` (24 فريم، أشكال kodak/home/reel8، موازنة الأصوات) ← `film.json` — `references/film.md` | مستقل |
 | `sfx/bank.npz` | 🆕 6.5 بنك 46 مؤثر CC0 (tick hit impact air swish paper pop ding clink) — `05_sfx.py` + `MV.cue` + `04_render_frames.js cues` — `references/depth.md` §7 | مشترك |
 | `32_midframes.py` | فحص قبل التصدير: لقطة من نص كل مشهد → أوراق `mid_N.jpg` · 🆕 6.5 `--story`: ستوري بورد لقطة لكل سطر قبل الرسم الكامل | الخفيف |
 | `25_scopes.py` | فحص الإضاءة والألوان → `scopes.json` + تصحيح مقاس (`grade:"auto"` بموافقته) | مشترك |

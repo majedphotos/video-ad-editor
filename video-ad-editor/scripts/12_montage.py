@@ -7,7 +7,7 @@
   python3 12_montage.py <work> drop 3 7      |  keep 1 2 5   |  undo
   python3 12_montage.py <work> plan [--dur 30] [--shot 1.5] [--bpm 0] [--order energy|best|folder]
                                    [--beats beats.json [--on beats|accents|onsets]]   ← القطع على نبضات الأغنية الفعلية (beat.py)
-  python3 12_montage.py <work> build [out.mp4] [--ar 9:16] [--xfade 0] [--amb 0] [--zoom 1]
+  python3 12_montage.py <work> build [out.mp4] [--ar 9:16] [--xfade 0] [--amb 0] [--zoom 1] [--fps 30]   ← 6.15: --fps 24 سينما (وحطها بالـplan بعد لو على نبضات)
 
 الاختيار على المشهد نفسه: وضوح الصورة · حركة بمقدار (لا جمود ولا رجّة) · إضاءة · لون.
 بلا تفريغ ولا كابشن — هذا وضع مستقل عن إعلان الكلام.
@@ -435,7 +435,7 @@ def cmd_plan(W, args):
     # 🥁 القطع على نبضات حقيقية (beats.json من beat.py) — أدق من --bpm لأن الأغنية تتمايل والنبضة مو شبكة مثالية
     bj = flag(args, "--beats", "", str)
     on = flag(args, "--on", "beats", str)
-    cand, accs, FPSR = None, set(), 30
+    cand, accs, FPSR = None, set(), int(flag(args, "--fps", 30.0))
     if bj:
         if not os.path.exists(bj):
             die("ما لقيت ملف النبضات: " + bj + " — شغّل: python3 scripts/beat.py <الأغنية>")
@@ -539,7 +539,9 @@ def cmd_build(W, args):
         xf = 0.0
     amb = flag(args, "--amb", 0.0)
     zoom = flag(args, "--zoom", 1.0)
-    R = 30
+    R = int(flag(args, "--fps", 30.0))
+    if R not in (24, 25, 30, 60):
+        die("--fps المتاح: 24 · 25 · 30 · 60")
 
     # ffmpeg ≤7 يحتاج eval=frame عشان يعيد حساب القص كل فريم، و8 حذف الخيار وصار الافتراضي.
     ev = ":eval=frame" if "eval" in run(["ffmpeg", "-hide_banner", "-h", "filter=crop"]).stdout else ""

@@ -261,7 +261,12 @@ def main():
         for attempt in range(2):                                # network hiccup → one retry, then stop (red-flag rule)
             try: audio, words = asyncio.run(tts(L['text'], v, rate, pitch)); break
             except Exception as e:
-                if attempt: raise
+                if attempt:
+                    from importlib.metadata import version
+                    ev = version('edge-tts')
+                    if tuple(int(n) for n in re.findall(r'\d+', ev)[:3]) < (7, 4, 2):   # 25 ديسمبر 2026: الخدمة ترفض توقيت الكلمات وrate من النسخ القديمة
+                        sys.exit(f"❌ أداة الصوت قديمة ({ev}) والخدمة صارت ترفضها — حدّثها: pip3 install -U 'edge-tts>=7.4.2' (اسأل المستخدم أول)")
+                    raise
                 print('  ⚠ edge-tts فشل، محاولة ثانية وحدة:', e)
         x = decode(audio); y, shift = trim(x)
         src = 'edge-tts'
